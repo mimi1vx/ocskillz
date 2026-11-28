@@ -75,6 +75,7 @@ opencode also ships built-in `build` and `plan` agents — referenced by some co
 | [bug-hunter](./commands/bug-hunter.md) | `build` (built-in) | Randomly explore code to find and fix bugs. |
 | [code-reorganizer](./commands/code-reorganizer.md) | `planner` | Propose a reorganization plan for scattered code files. |
 | [walkthrough](./commands/walkthrough.md) | `plan` (built-in) | Walk through a PR/diff one behavioral topic at a time using `change-walkthrough`. |
+| [axiomatic-design](./commands/axiomatic-design.md) | `plan` (built-in) | Prime on the project with `deep-project-primer`, extract functional requirements, run an MIT axiomatic design analysis, and report whether the design matrix is lower-triangular. |
 | [ste](./commands/ste.md) | current agent | Write or rewrite text in ASD-STE100 style using `ste-english`. |
 | [handoff](./commands/handoff.md) | current agent | Write a handoff document of the conversation to the OS temp directory for a fresh agent. |
 | [retro](./commands/retro.md) | current agent | Review a session and suggest improvements to the agent's environment (suggests only, no edits). |
