@@ -103,6 +103,7 @@ test("does not replace a pre-existing skill with the same ID", async () => {
   await ocskillz.setup(ctx)
   const gitCommit = skillEditor.items.find((s) => s.id === "git-commit")
   assert.equal(gitCommit.content, "keep me")
+  assert.equal(skillEditor.items.filter((s) => s.id === "git-commit").length, 1)
 })
 
 test("passes autoinvoke frontmatter through", async (t) => {
@@ -317,4 +318,67 @@ test("isolates a malformed command document without breaking other registrations
   await ocskillz.setup(ctx)
   assert.ok(!commandEditor.items.some((c) => c.name === "__malformed_test__"))
   assert.ok(commandEditor.items.some((c) => c.name === "bug-hunter"))
+})
+
+function writeFixture(t, file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, content)
+  t.after(() => fs.rmSync(file, { force: true }))
+}
+
+test("skips a skill without a description and names the file in the warning", async (t) => {
+  const dir = path.join(ROOT, "skills", "__no_description_test__")
+  writeFixture(t, path.join(dir, "SKILL.md"), "---\nname: x\n---\nbody")
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const warn = t.mock.method(console, "warn", () => {})
+
+  const { ctx, skillEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  assert.ok(!skillEditor.items.some((s) => s.id === "__no_description_test__"))
+  assert.ok(skillEditor.items.some((s) => s.id === "git-commit"))
+  assert.ok(
+    warn.mock.calls.some((call) => call.arguments[0].endsWith("skills/__no_description_test__/SKILL.md: missing description")),
+  )
+})
+
+test("registers any agent file found in agents/", async (t) => {
+  writeFixture(
+    t,
+    path.join(ROOT, "agents", "__discovered_test__.md"),
+    "---\ndescription: discovered\nmode: subagent\n---\nDiscovered prompt.",
+  )
+  const { ctx, agentEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  const agent = agentEditor.get("__discovered_test__")
+  assert.equal(agent.mode, "subagent")
+  assert.equal(agent.system, "Discovered prompt.")
+})
+
+test("skips an agent without a description", async (t) => {
+  writeFixture(t, path.join(ROOT, "agents", "__no_description_test__.md"), "---\nmode: subagent\n---\nPrompt.")
+  const warn = t.mock.method(console, "warn", () => {})
+  const { ctx, agentEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  assert.ok(!agentEditor.items.has("__no_description_test__"))
+  assert.ok(warn.mock.calls.some((call) => call.arguments[0].endsWith("agents/__no_description_test__.md: missing description")))
+})
+
+test("keeps the host default permissions when an agent declares none", async (t) => {
+  writeFixture(t, path.join(ROOT, "agents", "__no_permissions_test__.md"), "---\ndescription: d\nmode: subagent\n---\nPrompt.")
+  const { ctx, agentEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  assert.deepEqual(agentEditor.get("__no_permissions_test__").permissions, Agent.Info.default("__no_permissions_test__").permissions)
+})
+
+test("keeps the host default permissions when an agent declares a V1 map", async (t) => {
+  writeFixture(
+    t,
+    path.join(ROOT, "agents", "__map_permissions_test__.md"),
+    "---\ndescription: d\nmode: subagent\npermissions:\n  read: allow\n---\nPrompt.",
+  )
+  const { ctx, agentEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  const agent = agentEditor.get("__map_permissions_test__")
+  assert.ok(Array.isArray(agent.permissions))
+  assert.deepEqual(agent.permissions, Agent.Info.default("__map_permissions_test__").permissions)
 })

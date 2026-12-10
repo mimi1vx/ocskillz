@@ -24,19 +24,15 @@ const SKILLS_DIR = path.join(ROOT, "skills")
 const AGENTS_DIR = path.join(ROOT, "agents")
 const COMMANDS_DIR = path.join(ROOT, "commands")
 
-const HYDRATED_AGENT_IDS = ["code-reviewer", "planner", "refactor"]
-
 const PATH_ACTIONS = new Set(["read", "edit", "external_directory"])
 
 // Host path rules are matched literally, and only its own config loader expands `~/`.
 const expandHome = (permissions) =>
-  Array.isArray(permissions)
-    ? permissions.map((rule) =>
-        PATH_ACTIONS.has(rule.action) && typeof rule.resource === "string" && rule.resource.startsWith("~/")
-          ? { ...rule, resource: path.join(os.homedir(), rule.resource.slice(2)) }
-          : rule,
-      )
-    : permissions
+  permissions.map((rule) =>
+    PATH_ACTIONS.has(rule.action) && typeof rule.resource === "string" && rule.resource.startsWith("~/")
+      ? { ...rule, resource: path.join(os.homedir(), rule.resource.slice(2)) }
+      : rule,
+  )
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/
 
@@ -68,16 +64,22 @@ const markdownFiles = (dir) => {
     .map((name) => ({ name: name.slice(0, -3), file: path.join(dir, name) }))
 }
 
-const readDocument = (dir, name, file) => {
+const readDocument = (file, required = []) => {
+  const label = path.relative(ROOT, file)
   let doc
   try {
     doc = parseDocument(fs.readFileSync(file, "utf8"))
   } catch (error) {
-    console.warn(`ocskillz: skipped ${path.basename(dir)}/${path.basename(file)}: ${error.message}`)
+    console.warn(`ocskillz: skipped ${label}: ${error.message}`)
     return undefined
   }
   if (!doc.body) {
-    console.warn(`ocskillz: skipped ${path.basename(dir)}/${path.basename(file)}: body is empty`)
+    console.warn(`ocskillz: skipped ${label}: body is empty`)
+    return undefined
+  }
+  const missing = required.find((field) => !doc.frontmatter[field])
+  if (missing) {
+    console.warn(`ocskillz: skipped ${label}: missing ${missing}`)
     return undefined
   }
   return doc
@@ -102,12 +104,8 @@ const loadSkills = () => {
     if (!entry.isDirectory()) continue
     const file = path.join(SKILLS_DIR, entry.name, "SKILL.md")
     if (!fs.existsSync(file)) continue
-    const doc = readDocument(SKILLS_DIR, entry.name, file)
+    const doc = readDocument(file, ["description"])
     if (!doc) continue
-    if (!doc.frontmatter.description) {
-      console.warn(`ocskillz: skipped skills/${entry.name}/SKILL.md: missing description`)
-      continue
-    }
     const autoinvoke = skillAutoinvoke(doc.frontmatter)
     skills.push({
       id: entry.name,
@@ -123,14 +121,14 @@ const loadSkills = () => {
 
 const loadHydratedAgents = () => {
   const agents = {}
-  for (const id of HYDRATED_AGENT_IDS) {
-    const file = path.join(AGENTS_DIR, `${id}.md`)
-    const doc = readDocument(AGENTS_DIR, id, file)
+  for (const { name, file } of markdownFiles(AGENTS_DIR)) {
+    const doc = readDocument(file, ["description"])
     if (!doc) continue
-    agents[id] = {
-      description: doc.frontmatter.description,
-      mode: doc.frontmatter.mode,
-      permissions: expandHome(doc.frontmatter.permissions),
+    const { description, mode, permissions } = doc.frontmatter
+    agents[name] = {
+      description,
+      mode,
+      permissions: Array.isArray(permissions) ? expandHome(permissions) : undefined,
       system: doc.body,
     }
   }
@@ -140,7 +138,7 @@ const loadHydratedAgents = () => {
 const loadCommands = () => {
   const commands = []
   for (const { name, file } of markdownFiles(COMMANDS_DIR)) {
-    const doc = readDocument(COMMANDS_DIR, name, file)
+    const doc = readDocument(file)
     if (!doc) continue
     commands.push({
       name,
@@ -150,6 +148,19 @@ const loadCommands = () => {
     })
   }
   return commands
+}
+
+// A field is filled only while it still equals the host default, so a user override survives.
+const fillDefaults = (agent, empty, fields) => {
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && JSON.stringify(agent[key]) === JSON.stringify(empty[key])) agent[key] = value
+  }
+}
+
+const addAbsent = (taken, items, idOf, add) => {
+  for (const item of items) {
+    if (!taken.has(idOf(item))) add(item)
+  }
 }
 
 /** Replace $ARGUMENTS, or append the invocation text after a blank line when the template has no placeholder. */
@@ -162,34 +173,22 @@ export default Plugin.define({
   id: "ocskillz",
   async setup(ctx) {
     await ctx.skill.transform((editor) => {
-      const existing = new Set(editor.list().map((skill) => skill.id))
-      for (const skill of loadSkills()) {
-        if (existing.has(skill.id)) continue
-        editor.add(skill)
-      }
+      const taken = new Set(editor.list().map((skill) => skill.id))
+      addAbsent(taken, loadSkills(), (skill) => skill.id, (skill) => editor.add(skill))
     })
 
-    // update() creates a missing agent from Agent.Info.default(id). A field is filled
-    // only while it still equals that default, so a user override is never clobbered.
+    // update() creates a missing agent from Agent.Info.default(id).
     await ctx.agent.transform((editor) => {
       for (const [id, fields] of Object.entries(loadHydratedAgents())) {
         /** @type {Agent.Info} */
         const empty = Agent.Info.default(/** @type {Agent.ID} */ (id))
-        editor.update(id, (agent) => {
-          if (agent.description === empty.description) agent.description = fields.description
-          if (agent.mode === empty.mode && fields.mode) agent.mode = fields.mode
-          if (agent.system === empty.system) agent.system = fields.system
-          if (JSON.stringify(agent.permissions) === JSON.stringify(empty.permissions)) {
-            agent.permissions = fields.permissions
-          }
-        })
+        editor.update(id, (agent) => fillDefaults(agent, empty, fields))
       }
     })
 
-    const existingCommands = new Set((await ctx.command.list()).data.map((command) => command.name))
+    const takenCommands = new Set((await ctx.command.list()).data.map((command) => command.name))
     await ctx.command.transform((editor) => {
-      for (const command of loadCommands()) {
-        if (existingCommands.has(command.name)) continue
+      addAbsent(takenCommands, loadCommands(), (command) => command.name, (command) =>
         editor.add({
           name: command.name,
           description: command.description,
@@ -214,8 +213,8 @@ export default Plugin.define({
               delivery,
             })
           },
-        })
-      }
+        }),
+      )
     })
   },
 })
