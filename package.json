@@ -2,9 +2,21 @@
   "name": "ocskillz",
   "version": "0.1.0",
   "description": "Skills, agents, and commands for opencode",
-  "license": "MIT",
+  "license": "MIT AND CC-BY-4.0",
   "type": "module",
   "main": "plugin/ocskillz.js",
+  "exports": {
+    ".": "./plugin/ocskillz.js"
+  },
+  "files": [
+    "plugin",
+    "index.js",
+    "skills",
+    "agents",
+    "commands",
+    "docs",
+    "LICENSE-CC-BY-4.0"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mimi1vx/ocskillz.git"
@@ -22,7 +34,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm test && npm run typecheck"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
