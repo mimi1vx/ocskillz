@@ -1,6 +1,7 @@
 ---
 name: idea-wizard
 description: Generate, evaluate, and plan ideas to improve the project. Brainstorms 30 one-line ideas, critically filters them, ranks the survivors by impact, confidence, and effort, writes concrete plans for the best, and implements only the ones the user approves. Use for "generate ideas", "how could we improve this project", "brainstorm improvements".
+license: MIT
 ---
 
 # Idea Wizard

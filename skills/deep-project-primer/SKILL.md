@@ -1,6 +1,7 @@
 ---
 name: deep-project-primer
 description: Orient on an unfamiliar project before changing it. Reads AGENTS.md and README.md in full, then investigates the code to map purpose, architecture, entry points, and build/test commands, and reports a short primer. Use at the start of work on a project, or when asked to "prime", "get familiar with", "onboard onto", or "understand" a codebase.
+license: MIT
 ---
 
 # Deep Project Primer

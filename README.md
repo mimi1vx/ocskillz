@@ -148,7 +148,7 @@ See [OpenCode V2 compatibility](./docs/opencode-v2.md) for plugin limitations, m
 ## License
 
 Original local skills, including `sota-haskell` and `sota-perl`, are MIT-licensed where declared
-in their frontmatter. The externally adapted `sota-*` skills are CC BY 4.0. See
+in their frontmatter ([LICENSE](./LICENSE)). The externally adapted `sota-*` skills are CC BY 4.0 ([LICENSE-CC-BY-4.0](./LICENSE-CC-BY-4.0)). See
 [SOTA-ATTRIBUTION.md](./skills/SOTA-ATTRIBUTION.md) for source, modification,
 pinning, and refresh details.
 

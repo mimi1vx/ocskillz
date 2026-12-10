@@ -1,6 +1,7 @@
 ---
 name: readme-reviser
 description: Revise the README and other project documentation so it describes the current state of the code, written as if it had always been that way. Use when docs have drifted behind the code — after shipping a feature, renaming a flag, changing install or config steps, or when asked to "update the readme", "revise docs", "sync documentation", or "fix stale docs". Not for release notes or changelogs (use changelog-generator), and not for authoring AGENTS.md.
+license: MIT
 ---
 
 # Readme Reviser
