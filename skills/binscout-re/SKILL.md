@@ -25,10 +25,11 @@ Prefer the MCP; use the CLI for scripting or when the MCP is not connected
 `binscout-mcp`). CLI argument shapes differ from the MCP: `disasm` takes `len`
 positionally, `bytes` takes `--len`, `functions` takes `--range LO HI`
 (inclusive), and `strings` pages with `--start`. The CLI always prints one
-JSON value; runtime failures are `{"error": "…"}` with exit 1, and bad flags
-are a clap usage error on stderr with exit 2.
+JSON value; runtime failures are `{"error": "…", "kind": "…"}` with exit 1, and
+bad flags are a clap usage error on stderr with exit 2.
 Check `binscout --version` when behavior differs from this skill (verified
-against 0.9.1). On 0.8.x and older, list shapes differ; see Gotchas.
+against 0.10.1; 0.9.x has the same CLI/MCP surface). On 0.8.x and older, list
+shapes differ; see Gotchas.
 
 ## Ground rules
 
@@ -43,6 +44,13 @@ against 0.9.1). On 0.8.x and older, list shapes differ; see Gotchas.
   `cfg`, `structure`, `pseudo`, `callers`, `callees`. An address in no
   function fails with `not found: function 0x…` — find the real entry with
   `functions` first.
+- **Read the error class before retrying.** The CLI prints `kind`. The MCP
+  client may show only the message, so match its prefix: `not found:` (snap
+  the address with `functions`, or check the mapping), `invalid opcode:`
+  (every validation error uses this prefix, not only bad assembly, so fix the
+  argument), `limit exceeded:` (narrow the range or page), `unsupported:`
+  (stop: the format, arch, or build feature is missing), `storage:`/`io:`
+  (sidecar or file problem).
 - **`pseudo` and `structure` are not a decompiler.** Both carry an
   approximation warning: flags and stack are unmodeled. Confirm any claim that
   matters against `disasm` or `block_insns`.
@@ -82,7 +90,9 @@ against 0.9.1). On 0.8.x and older, list shapes differ; see Gotchas.
    odd names, or a tiny `.text` next to a large high-entropy section suggest
    packing.
 4. `symbols` — imports reveal capability (network, crypto, process, registry,
-   file I/O). Exports reveal the API of a library.
+   file I/O). Exports reveal the API of a library. The third list, `symbols`,
+   holds every defined text symbol (locals included, one row per address). On
+   an unstripped binary it names local functions directly.
 5. `diagnostics` — `unresolved-indirect-jump`/`-call`, `decode-failure`, and
    informational `noreturn-cut` (a call to a noreturn target; the fall-through
    edge is cut on purpose). Filter with `kind` or `func`. Many decode failures
@@ -115,16 +125,19 @@ Work from anchors to code, not top-down from the entry:
 - **Import → code:** `symbols` gives each import an `address_hex` (on Mach-O
   this is the stub). Then `callers` on it, or `xrefs` with `to` and
   `kind: "import"`.
-- **Crypto constants:** `crypto_scan` finds AES/SHA/MD5 tables, ChaCha sigma,
-  Blowfish P-array, and TEA delta with xref counts. Filter with `name` (e.g.
-  `aes-sbox`) or `section`.
+- **Crypto constants:** `crypto_scan` finds AES/SHA/MD5/CRC-32 tables, ChaCha
+  sigma, Blowfish P-array, and TEA delta with xref counts. Filter with `name`
+  (e.g. `aes-sbox`) or `section`. A short hit with `xrefs_count: 0` (notably
+  `tea-delta`) is indicative only.
 - **Byte signatures:** `search_bytes` with `pattern` such as
   `"48 8b ?? ?? e8"`, scoped by `section` or one range pair (see Gotchas). Use
   it for magic values and unresolved references.
 - **YARA:** `scan_yara` with `rules` (local file path). It needs a binscout
-  built with the `yara` cargo feature and fails otherwise.
+  built with `--features yara` (`cargo install binscout --features yara`);
+  otherwise it fails with `unsupported:`.
 - **Names:** `functions` with `query` (case-insensitive substring over
-  rename-resolved names), `caller`/`callee` filters, or one range pair.
+  rename-resolved names), `caller`/`callee` filters, or one range pair. Rows
+  carry `calls_count` and `noreturn`.
 - **Library code:** `flirt_hints` suggests names for known library functions;
   they are hints, so check one before trusting a batch. `sig_gen` emits a
   signature document from a binary with known names; feed it back through
@@ -137,7 +150,8 @@ Go cheapest to most detailed, and stop when the question is answered:
 1. `func` — size, call count, `noreturn`, and `reasons` (why discovery
    created it: `entry`, `export`, `symbol`, `function-starts`, …). Decide
    whether it is worth reading.
-2. `callees` (depth 1) — what it calls often tells you what it does.
+2. `callees` with `depth: 1` — what it calls often tells you what it does.
+   Without `depth`, `callees` and `callers` walk to the 64-hop cap.
 3. `structure` — loops and branch sites.
 4. `pseudo` — a quick lossy read. Resolved address computations carry a
    `// => 0x…` suffix naming the target (a string, global, or GOT slot).
@@ -185,7 +199,11 @@ tools never create it (`project_info` only reports `db_path`); `load` and the
 write tools do. Pass an explicit `db` when that directory is read-only or must
 stay clean. The sidecar caches analysis but also holds the only copy of the
 annotations: deleting it loses them, so `annotations_export` first. Keep
-`*.rsdbg.redb` out of version control.
+`*.rsdbg.redb` out of version control. The cache is keyed by the mapping,
+`pdb`/`debug_file`, and the function seeds. When those change, the next open
+re-analyzes and keeps the annotations. A binscout upgrade also re-analyzes
+every sidecar on its next open (slow on a large binary). Run
+`annotations_export` before upgrading if the annotations matter.
 
 ### 5. Compare builds
 
@@ -256,9 +274,9 @@ Local files only; nothing is fetched. Pass them on every call, like the
 mapping. `project_info` reports `debug_funcs`; check it is non-zero to confirm
 the debug info was applied.
 
-Not verified to help on Mach-O: in a 0.9.0 test (stripped arm64 binary plus a
-`dsymutil` DWARF file) the flag was accepted but `debug_funcs` stayed 0 and a
-stripped local function stayed unnamed. Passing a binary that has only a debug
+Not verified to help on Mach-O: in 0.9.0 and 0.10.1 tests (stripped arm64
+binary plus a `dsymutil` DWARF file) the flag was accepted but `debug_funcs`
+stayed 0 and a stripped local function stayed unnamed. Passing a binary that has only a debug
 map as `debug_file` fails with `no DWARF sections`. A `pdb` on a non-PE binary
 is rejected. Do not promise debug names; confirm `debug_funcs` first.
 
@@ -274,12 +292,13 @@ selection lists the available slices.
   fails with `mapping mismatch … use a separate --db PATH`. Annotations are
   never remapped across slices. Use e.g. `db: "<binary>.x86_64.redb"` from
   the first call.
-- **arm64 + arm64e containers are ambiguous.** Both normalize to `aarch64`
-  (`matches 2 slices`), and `arm64e` is not accepted. Extract the slice first
-  with `lipo -thin arm64e in -output out` and analyze `out` without
-  `fat_arch`.
+- **arm64 + arm64e containers are ambiguous.** `arm64`, `arm64e`, and
+  `arm64e.x1` slices all normalize to `aarch64`, so `fat_arch: "arm64"` fails
+  with `matches 2 slices (available: x86_64, aarch64, aarch64)`, and `arm64e`
+  is not accepted (`unknown fat slice arch`). Extract the slice first with
+  `lipo -thin arm64e in -output out` and analyze `out` without `fat_arch`.
 
-## Gotchas (binscout 0.9.x)
+## Gotchas (binscout 0.9–0.10)
 
 - **Older binscout returns different shapes.** Before 0.9.0, `strings`,
   `functions`, `stack_strings`, and `go_funcs` returned a bare array with no
