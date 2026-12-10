@@ -15,10 +15,11 @@
 #    and `permissions` (if present) uses current V2 actions and rule syntax
 #  - commands: `agent` names a known primary-capable agent
 #
-# Phase 3 - live registration through the opencode V2 plugin API:
-#  - the plugin is active and every skill, agent, and command actually
-#    reaches opencode's registries. Skipped with a notice when its
-#    prerequisites are missing or the environment can't confirm live state.
+# Phase 3 - live registration on a private `opencode serve` (own config dir,
+# inline plugin config, own database, random password, loopback only):
+#  - the plugin becomes active within 30s and every skill, agent, and command
+#    actually reaches opencode's registries. Any miss is a failure; the phase
+#    is skipped only when opencode, python3, or node_modules is missing.
 #
 # Exits non-zero on any failure. Prints a summary.
 
@@ -312,48 +313,110 @@ if [[ -n "$skip_reason" ]]; then
 	echo "registration: SKIPPED - $skip_reason"
 else
 	workdir="$(mktemp -d)"
-	trap 'rm -rf "$workdir"' EXIT
+	server_pid=""
+	cleanup() {
+		if [[ -n "$server_pid" ]]; then
+			kill "$server_pid" 2>/dev/null
+			wait "$server_pid" 2>/dev/null
+		fi
+		rm -rf "$workdir"
+	}
+	trap cleanup EXIT
+	mkdir -p "$workdir/config" "$workdir/location"
 
-	cat >"$workdir/opencode.json" <<EOF
-{
-  "\$schema": "https://opencode.ai/config.json",
-  "plugins": ["$ROOT"]
-}
-EOF
+	port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+	password="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+	config_content="$(python3 -c 'import json, sys; print(json.dumps({"plugins": [sys.argv[1]]}))' "$ROOT")"
 
-	# A private --standalone server isolates this check from the developer's
-	# shared background service and its real global configuration.
+	# A private server with an empty config dir, an inline plugin config, and its
+	# own database keeps this check away from the developer's shared service.
 	(
-		cd "$workdir" || exit 1
-		opencode api get /api/plugin --standalone >"$workdir/plugin.json" 2>"$workdir/plugin.err"
-		opencode api get /api/skill --standalone >"$workdir/skill.json" 2>"$workdir/skill.err"
-		opencode api get /api/agent --standalone >"$workdir/agent.json" 2>"$workdir/agent.err"
-		opencode api get /api/command --standalone >"$workdir/command.json" 2>"$workdir/command.err"
-	)
+		cd "$workdir/location" &&
+			OPENCODE_CONFIG_DIR="$workdir/config" \
+				OPENCODE_CONFIG_CONTENT="$config_content" \
+				OPENCODE_DB="$workdir/opencode.db" \
+				OPENCODE_SERVER_PASSWORD="$password" \
+				exec opencode serve --hostname 127.0.0.1 --port "$port"
+	) >"$workdir/serve.log" 2>&1 &
+	server_pid=$!
 
-	registration_output="$(
-		python3 - "$ROOT" "$workdir" <<'PY'
+	api() {
+		OPENCODE_PASSWORD="$password" opencode api get "/api/$1" \
+			--server "http://127.0.0.1:$port" >"$workdir/$1.json" 2>"$workdir/$1.err"
+	}
+
+	# A plugin that fails to load has no id, so match its source path.
+	plugin_status() {
+		python3 - "$ROOT" "$workdir/plugin.json" <<'PY'
 import json, os, sys
 
-root, workdir = sys.argv[1:3]
+root, path = sys.argv[1:3]
+try:
+    with open(path) as handle:
+        plugins = json.load(handle).get("data") or []
+except Exception:
+    plugins = []
+for plugin in plugins:
+    source = (plugin.get("source") or {}).get("path")
+    if source and os.path.realpath(source) == os.path.realpath(root):
+        print((plugin.get("state") or {}).get("status", ""))
+        break
+PY
+	}
+
+	plugin_state=""
+	for _ in $(seq 1 30); do
+		if api plugin; then
+			plugin_state="$(plugin_status)"
+			[[ "$plugin_state" == "active" || "$plugin_state" == "failed" ]] && break
+		fi
+		sleep 1
+	done
+
+	if [[ "$plugin_state" == "active" ]]; then
+		api skill
+		api agent
+		api command
+	fi
+
+	registration_output="$(
+		python3 - "$ROOT" "$workdir" "$plugin_state" <<'PY'
+import json, os, sys
+
+root, workdir, plugin_state = sys.argv[1:4]
+
+failures = 0
+
+if plugin_state != "active":
+    if plugin_state:
+        print(f"FAIL [registration] plugin: ocskillz is not active ({plugin_state})")
+    else:
+        print("FAIL [registration] plugin: ocskillz did not load within 30s")
+    try:
+        with open(os.path.join(workdir, "serve.log")) as handle:
+            for line in handle.read().splitlines()[-10:]:
+                print(f"  serve.log: {line}")
+    except OSError:
+        pass
+    sys.exit(1)
 
 
 def load(name):
-    path = os.path.join(workdir, name)
+    global failures
     try:
-        with open(path) as handle:
-            return json.load(handle)
+        with open(os.path.join(workdir, name)) as handle:
+            return json.load(handle).get("data") or []
     except Exception as error:
-        print(f"registration: SKIPPED - could not parse {name} from opencode api ({error})")
-        return None
+        print(f"FAIL [registration] could not parse {name} from opencode api ({error})")
+        failures += 1
+        return []
 
 
-plugin_doc = load("plugin.json")
-skill_doc = load("skill.json")
-agent_doc = load("agent.json")
-command_doc = load("command.json")
-if None in (plugin_doc, skill_doc, agent_doc, command_doc):
-    sys.exit(0)
+registered_skills = {s["id"] for s in load("skill.json")}
+registered_agents = {a["id"]: a for a in load("agent.json")}
+registered_commands = {c["name"] for c in load("command.json")}
+if failures:
+    sys.exit(1)
 
 expected_skills = sorted(
     entry
@@ -368,26 +431,6 @@ expected_agents = {
     "planner": "primary",
     "refactor": "subagent",
 }
-
-plugins = plugin_doc.get("data") or []
-if not plugins:
-    print(
-        "registration: SKIPPED - opencode reported no plugins for this location "
-        "(live plugin validation is unavailable in this environment)"
-    )
-    sys.exit(0)
-
-failures = 0
-
-ocskillz = next((p for p in plugins if p.get("id") == "ocskillz"), None)
-if ocskillz is None or ocskillz.get("state", {}).get("status") != "active":
-    state = (ocskillz or {}).get("state", {})
-    print(f"FAIL [registration] plugin: ocskillz is not active ({state or 'not found'})")
-    failures += 1
-
-registered_skills = {s["id"] for s in (skill_doc.get("data") or [])}
-registered_agents = {a["id"]: a for a in (agent_doc.get("data") or [])}
-registered_commands = {c["name"] for c in (command_doc.get("data") or [])}
 
 for name in expected_skills:
     if name not in registered_skills:
