@@ -83,6 +83,13 @@ const readDocument = (dir, name, file) => {
   return doc
 }
 
+// Same precedence the host applies to skills it loads itself.
+const skillAutoinvoke = (frontmatter) => {
+  const flag = frontmatter.metadata?.["opencode/autoinvoke"]
+  if (typeof flag === "boolean") return flag
+  return frontmatter["disable-model-invocation"] === true ? false : undefined
+}
+
 const loadSkills = () => {
   const skills = []
   let entries
@@ -101,12 +108,14 @@ const loadSkills = () => {
       console.warn(`ocskillz: skipped skills/${entry.name}/SKILL.md: missing description`)
       continue
     }
+    const autoinvoke = skillAutoinvoke(doc.frontmatter)
     skills.push({
       id: entry.name,
       name: typeof doc.frontmatter.name === "string" ? doc.frontmatter.name : entry.name,
       description: doc.frontmatter.description,
       path: file,
       content: doc.body,
+      ...(autoinvoke === undefined ? {} : { autoinvoke }),
     })
   }
   return skills
@@ -164,7 +173,8 @@ export default Plugin.define({
     // only while it still equals that default, so a user override is never clobbered.
     await ctx.agent.transform((editor) => {
       for (const [id, fields] of Object.entries(loadHydratedAgents())) {
-        const empty = Agent.Info.default(id)
+        /** @type {Agent.Info} */
+        const empty = Agent.Info.default(/** @type {Agent.ID} */ (id))
         editor.update(id, (agent) => {
           if (agent.description === empty.description) agent.description = fields.description
           if (agent.mode === empty.mode && fields.mode) agent.mode = fields.mode
@@ -185,9 +195,10 @@ export default Plugin.define({
           description: command.description,
           execute: async ({ sessionID, prompt, delivery }) => {
             if (command.agent) {
+              /** @type {Awaited<ReturnType<typeof ctx.agent.get>>["data"] | undefined} */
               let target
               try {
-                target = await ctx.agent.get({ agentID: command.agent })
+                target = (await ctx.agent.get({ agentID: command.agent })).data
               } catch {
                 target = undefined
               }

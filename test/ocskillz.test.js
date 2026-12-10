@@ -64,7 +64,11 @@ function makeContext({ existingSkills = [], declaredAgents = {}, builtinAgents =
     skill: { transform: async (cb) => cb(skillEditor) },
     agent: {
       transform: async (cb) => cb(agentEditor),
-      get: async ({ agentID }) => agentEditor.get(agentID) ?? builtinAgents[agentID],
+      get: async ({ agentID }) => {
+        const data = agentEditor.get(agentID) ?? builtinAgents[agentID]
+        if (!data) throw new Error(`Agent not found: ${agentID}`)
+        return { location: { directory: ROOT }, data }
+      },
     },
     command: {
       list: async () => ({ location: { directory: ROOT }, data: existingCommandNames.map((name) => ({ name })) }),
@@ -99,6 +103,24 @@ test("does not replace a pre-existing skill with the same ID", async () => {
   await ocskillz.setup(ctx)
   const gitCommit = skillEditor.items.find((s) => s.id === "git-commit")
   assert.equal(gitCommit.content, "keep me")
+})
+
+test("passes autoinvoke frontmatter through", async (t) => {
+  const make = (id, frontmatter) => {
+    const dir = path.join(ROOT, "skills", id)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, "SKILL.md"), `---\ndescription: test\n${frontmatter}---\nbody`)
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  }
+  make("__autoinvoke_off__", "disable-model-invocation: true\n")
+  make("__autoinvoke_meta__", "disable-model-invocation: true\nmetadata:\n  opencode/autoinvoke: true\n")
+
+  const { ctx, skillEditor } = makeContext()
+  await ocskillz.setup(ctx)
+  const byId = (id) => skillEditor.items.find((s) => s.id === id)
+  assert.equal(byId("__autoinvoke_off__").autoinvoke, false)
+  assert.equal(byId("__autoinvoke_meta__").autoinvoke, true)
+  assert.ok(!("autoinvoke" in byId("git-commit")))
 })
 
 test("registers the bundled agents without config stubs", async () => {
@@ -247,6 +269,19 @@ test("does not switch to a subagent-only agent", async (t) => {
   const command = commandEditor.items.find((c) => c.name === "__subagent_only_test__")
   await command.execute({ sessionID: "s1", prompt: { text: "" }, delivery: "steer" })
   assert.equal(calls.switchAgent.length, 0)
+})
+
+test("does not switch when the command's agent does not exist", async (t) => {
+  const file = path.join(ROOT, "commands", "__missing_agent_test__.md")
+  fs.writeFileSync(file, "---\ndescription: targets a missing agent\nagent: nope\n---\n\nDo it.")
+  t.after(() => fs.rmSync(file, { force: true }))
+
+  const { ctx, commandEditor, calls } = makeContext()
+  await ocskillz.setup(ctx)
+  const command = commandEditor.items.find((c) => c.name === "__missing_agent_test__")
+  await command.execute({ sessionID: "s1", prompt: { text: "" }, delivery: "steer" })
+  assert.equal(calls.switchAgent.length, 0)
+  assert.equal(calls.prompt.length, 1)
 })
 
 test("preserves prompt attachments and delivery mode", async () => {
