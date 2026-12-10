@@ -9,9 +9,11 @@ Add the package to `plugins` in global or project `opencode.json(c)`:
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["ocskillz@git+https://github.com/mimi1vx/ocskillz"]
+  "plugins": ["ocskillz@latest"]
 }
 ```
+
+`opencode plugin add ocskillz@latest` adds the same entry to your global config. `@latest` is checked at startup and every 24 hours; an exact version such as `ocskillz@0.1.0` stays pinned, and `ocskillz@git+https://github.com/mimi1vx/ocskillz` runs the unreleased `main` branch.
 
 The plugin registers `code-reviewer`, `planner`, and `refactor` itself. `AgentEditor.update(id, fn)` creates a missing agent from `Agent.Info.default(id)` before running `fn`, so no `agents` entry is needed. For an agent that already exists, the plugin fills the description, system prompt, mode, and permissions that still equal that default and preserves every field that differs.
 

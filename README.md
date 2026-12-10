@@ -133,9 +133,11 @@ Requires OpenCode 2.5 or later. Add ocskillz to the `plugins` array in your `ope
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["ocskillz@git+https://github.com/mimi1vx/ocskillz"]
+  "plugins": ["ocskillz@latest"]
 }
 ```
+
+`opencode plugin add ocskillz@latest` adds the same entry to your global config. `@latest` is checked at startup and every 24 hours; an exact version such as `ocskillz@0.1.0` stays pinned, and `ocskillz@git+https://github.com/mimi1vx/ocskillz` runs the unreleased `main` branch.
 
 Restart opencode. The plugin registers all skills, commands, and the three bundled agents from wherever opencode cached the package — leaving `~/.config/opencode/` free for your own configuration. Each agent gets its `description`, `system` prompt, `mode`, and `permissions`.
 
