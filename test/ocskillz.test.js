@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -381,4 +382,20 @@ test("keeps the host default permissions when an agent declares a V1 map", async
   const agent = agentEditor.get("__map_permissions_test__")
   assert.ok(Array.isArray(agent.permissions))
   assert.deepEqual(agent.permissions, Agent.Info.default("__map_permissions_test__").permissions)
+})
+
+test("the npm tarball contains every tracked packaged file", () => {
+  const packed = JSON.parse(
+    execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
+  )
+  const inTarball = new Set(packed[0].files.map((file) => file.path))
+  const tracked = execFileSync(
+    "git",
+    ["ls-files", "-z", "--", "plugin", "index.js", "skills", "agents", "commands", "docs", "LICENSE", "LICENSE-CC-BY-4.0"],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(Boolean)
+  const missing = tracked.filter((file) => !inTarball.has(file))
+  assert.deepEqual(missing, [], `tracked files missing from the tarball:\n${missing.join("\n")}`)
 })

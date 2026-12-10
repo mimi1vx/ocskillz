@@ -15,11 +15,14 @@
 #    and `permissions` (if present) uses current V2 actions and rule syntax
 #  - commands: `agent` names a known primary-capable agent
 #
-# Phase 3 - live registration on a private `opencode serve` (own config dir,
-# inline plugin config, own database, random password, loopback only):
+# Phase 3 - live registration of the packed npm tarball on a private
+# `opencode serve` (own config dir, inline plugin config, own database, random
+# password, loopback only). The tarball is unpacked with this repo's
+# node_modules linked in, and expectations are computed from the repo itself:
 #  - the plugin becomes active within 30s and every skill, agent, and command
-#    actually reaches opencode's registries. Any miss is a failure; the phase
-#    is skipped only when opencode, python3, or node_modules is missing.
+#    actually reaches opencode's registries, so a file missing from the
+#    tarball is a failure. The phase is skipped only when opencode, python3,
+#    or node_modules is missing.
 #
 # Exits non-zero on any failure. Prints a summary.
 
@@ -324,30 +327,42 @@ else
 	trap cleanup EXIT
 	mkdir -p "$workdir/config" "$workdir/location"
 
-	port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-	password="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
-	config_content="$(python3 -c 'import json, sys; print(json.dumps({"plugins": [sys.argv[1]]}))' "$ROOT")"
+	mkdir -p "$workdir/pkg"
+	plugin_root="$workdir/pkg/package"
+	if ! (
+		cd "$ROOT" &&
+			npm pack --ignore-scripts --silent --pack-destination "$workdir" &&
+			tar -xzf "$workdir"/*.tgz -C "$workdir/pkg" &&
+			ln -s "$ROOT/node_modules" "$plugin_root/node_modules"
+	) >"$workdir/pack.log" 2>&1; then
+		echo "FAIL [registration] packaging: could not pack and unpack the npm tarball"
+		sed 's/^/  pack: /' "$workdir/pack.log"
+		errors=$((errors + 1))
+	else
+		port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+		password="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+		config_content="$(python3 -c 'import json, sys; print(json.dumps({"plugins": [sys.argv[1]]}))' "$plugin_root")"
 
-	# A private server with an empty config dir, an inline plugin config, and its
-	# own database keeps this check away from the developer's shared service.
-	(
-		cd "$workdir/location" &&
-			OPENCODE_CONFIG_DIR="$workdir/config" \
-				OPENCODE_CONFIG_CONTENT="$config_content" \
-				OPENCODE_DB="$workdir/opencode.db" \
-				OPENCODE_SERVER_PASSWORD="$password" \
-				exec opencode serve --hostname 127.0.0.1 --port "$port"
-	) >"$workdir/serve.log" 2>&1 &
-	server_pid=$!
+		# A private server with an empty config dir, an inline plugin config, and its
+		# own database keeps this check away from the developer's shared service.
+		(
+			cd "$workdir/location" &&
+				OPENCODE_CONFIG_DIR="$workdir/config" \
+					OPENCODE_CONFIG_CONTENT="$config_content" \
+					OPENCODE_DB="$workdir/opencode.db" \
+					OPENCODE_SERVER_PASSWORD="$password" \
+					exec opencode serve --hostname 127.0.0.1 --port "$port"
+		) >"$workdir/serve.log" 2>&1 &
+		server_pid=$!
 
-	api() {
-		OPENCODE_PASSWORD="$password" opencode api get "/api/$1" \
-			--server "http://127.0.0.1:$port" >"$workdir/$1.json" 2>"$workdir/$1.err"
-	}
+		api() {
+			OPENCODE_PASSWORD="$password" opencode api get "/api/$1" \
+				--server "http://127.0.0.1:$port" >"$workdir/$1.json" 2>"$workdir/$1.err"
+		}
 
-	# A plugin that fails to load has no id, so match its source path.
-	plugin_status() {
-		python3 - "$ROOT" "$workdir/plugin.json" <<'PY'
+		# A plugin that fails to load has no id, so match its source path.
+		plugin_status() {
+			python3 - "$plugin_root" "$workdir/plugin.json" <<'PY'
 import json, os, sys
 
 root, path = sys.argv[1:3]
@@ -362,26 +377,26 @@ for plugin in plugins:
         print((plugin.get("state") or {}).get("status", ""))
         break
 PY
-	}
+		}
 
-	plugin_state=""
-	for _ in $(seq 1 30); do
-		if api plugin; then
-			plugin_state="$(plugin_status)"
-			[[ "$plugin_state" == "active" || "$plugin_state" == "failed" ]] && break
+		plugin_state=""
+		for _ in $(seq 1 30); do
+			if api plugin; then
+				plugin_state="$(plugin_status)"
+				[[ "$plugin_state" == "active" || "$plugin_state" == "failed" ]] && break
+			fi
+			sleep 1
+		done
+
+		if [[ "$plugin_state" == "active" ]]; then
+			api skill
+			api agent
+			api command
 		fi
-		sleep 1
-	done
 
-	if [[ "$plugin_state" == "active" ]]; then
-		api skill
-		api agent
-		api command
-	fi
-
-	registration_output="$(
-		python3 - "$ROOT" "$workdir" "$plugin_state" <<'PY'
-import json, os, sys
+		registration_output="$(
+			python3 - "$ROOT" "$workdir" "$plugin_state" <<'PY'
+import json, os, re, sys
 
 root, workdir, plugin_state = sys.argv[1:4]
 
@@ -426,11 +441,14 @@ expected_skills = sorted(
 expected_commands = sorted(
     name[:-3] for name in os.listdir(os.path.join(root, "commands")) if name.endswith(".md")
 )
-expected_agents = {
-    "code-reviewer": "primary",
-    "planner": "primary",
-    "refactor": "subagent",
-}
+expected_agents = {}
+agents_dir = os.path.join(root, "agents")
+for entry in sorted(os.listdir(agents_dir)):
+    if not entry.endswith(".md"):
+        continue
+    with open(os.path.join(agents_dir, entry)) as handle:
+        found = re.search(r"^mode:[ \t]*[\"']?(\w+)", handle.read(), re.M)
+    expected_agents[entry[:-3]] = found.group(1) if found else None
 
 for name in expected_skills:
     if name not in registered_skills:
@@ -467,11 +485,12 @@ print(
 )
 sys.exit(1 if failures else 0)
 PY
-	)"
+		)"
 
-	echo "$registration_output"
-	registration_failures="$(printf '%s\n' "$registration_output" | grep -c '^FAIL')"
-	errors=$((errors + registration_failures))
+		echo "$registration_output"
+		registration_failures="$(printf '%s\n' "$registration_output" | grep -c '^FAIL')"
+		errors=$((errors + registration_failures))
+	fi
 fi
 
 echo ""

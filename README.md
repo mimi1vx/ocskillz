@@ -120,9 +120,9 @@ Three phases run:
 
 1. **Skills** — `skills/*/SKILL.md` has `name` and `description`, and `name` matches the directory.
 2. **Agents and commands** — frontmatter has a `description`, the body is non-empty, no legacy V1 fields remain (`name`, `permission`, `disable`, `prompt`, `tools`, `maxSteps`, `temperature`, `top_p`, `variant`), `permissions` (if present) is a native ordered sequence of current V2 `{action, resource, effect}` rules, every agent has its intended explicit `mode`, and commands target only primary-capable agents.
-3. **Registration** — starts an isolated `opencode serve` (empty config directory, inline plugin config, private database, loopback only, random password) and waits up to 30 s for the plugin to become active. It then asserts that every skill, agent, and command reaches opencode's V2 registries with the expected agent modes, via `opencode api get /api/plugin|/api/skill|/api/agent|/api/command`.
+3. **Registration** — packs the npm tarball, unpacks it with this repo's `node_modules` linked in, and starts an isolated `opencode serve` (empty config directory, inline plugin config pointing at the unpacked tarball, private database, loopback only, random password) and waits up to 30 s for the plugin to become active. It then asserts that every skill, agent, and command reaches opencode's V2 registries with the expected agent modes, via `opencode api get /api/plugin|/api/skill|/api/agent|/api/command`.
 
-Phase 3 fails when the plugin is `failed`, does not load within 30 s, or any expected skill, agent, or command is missing. It is skipped with a notice only when `opencode` or `python3` is not on `PATH` or dependencies are not installed (`npm install`).
+Phase 3 fails when the tarball cannot be packed, the plugin is `failed`, does not load within 30 s, or any expected skill, agent, or command is missing (including one left out of the tarball). It is skipped with a notice only when `opencode` or `python3` is not on `PATH` or dependencies are not installed (`npm install`).
 
 `npm test` runs the unit tests and `npm run typecheck` runs `tsc` over `plugin/` and `index.js`.
 

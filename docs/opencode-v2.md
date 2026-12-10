@@ -69,7 +69,7 @@ npm run typecheck
 ./scripts/validate-skills.sh
 ```
 
-The validator checks native frontmatter, explicit agent modes, command-to-agent compatibility, and the bundled commands. It then starts an isolated `opencode serve` and verifies that the plugin is active and the skills, agents, and commands are registered. A missing registration or a plugin that fails to load is a failure; the live phase is skipped only when `opencode`, `python3`, or `node_modules` is missing.
+The validator checks native frontmatter, explicit agent modes, command-to-agent compatibility, and the bundled commands. It then packs the npm tarball, unpacks it with the repo's `node_modules` linked in, starts an isolated `opencode serve` on the unpacked plugin, and verifies that the plugin is active and the skills, agents, and commands are registered. A missing registration (including a file left out of the tarball) or a plugin that fails to load is a failure; the live phase is skipped only when `opencode`, `python3`, or `node_modules` is missing.
 
 For direct inspection, start OpenCode in a project whose configuration loads the plugin and run:
 
