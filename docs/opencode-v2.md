@@ -1,6 +1,6 @@
 # OpenCode V2 compatibility
 
-ocskillz supports OpenCode V2 only. Its package entrypoint uses `@opencode/plugin`; a V1 plugin entrypoint or the singular V1 `plugin` configuration field cannot load it.
+ocskillz requires OpenCode 2.5 or later and supports V2 only. Its package entrypoint uses `@opencode/plugin`; a V1 plugin entrypoint or the singular V1 `plugin` configuration field cannot load it.
 
 ## Installation
 
@@ -26,6 +26,10 @@ To override a bundled agent, declare it in config; the fields you set win:
 ```
 
 An explicit value equal to the default is indistinguishable from an omitted value and can therefore be filled. This is a V2 plugin API limitation.
+
+## Skill behavior
+
+- Skills load from `skills/*/SKILL.md`. `metadata.opencode/autoinvoke: false` or `disable-model-invocation: true` in a bundled `SKILL.md` hides it from the model's skill list, as for skills OpenCode loads itself. An explicit `metadata.opencode/autoinvoke` boolean wins over `disable-model-invocation`.
 
 ## Agent behavior
 
@@ -59,10 +63,11 @@ Install dependencies and run:
 
 ```sh
 npm test
+npm run typecheck
 ./scripts/validate-skills.sh
 ```
 
-The validator checks native frontmatter, explicit agent modes, command-to-agent compatibility, and the six bundled commands. When local OpenCode API inspection is available, it also verifies the registered skills, agents, and commands. A clearly reported skip means live registry state was unavailable; the static checks still ran.
+The validator checks native frontmatter, explicit agent modes, command-to-agent compatibility, and the bundled commands. It then starts an isolated `opencode serve` and verifies that the plugin is active and the skills, agents, and commands are registered. A missing registration or a plugin that fails to load is a failure; the live phase is skipped only when `opencode`, `python3`, or `node_modules` is missing.
 
 For direct inspection, start OpenCode in a project whose configuration loads the plugin and run:
 
