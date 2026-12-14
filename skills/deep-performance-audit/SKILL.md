@@ -1,6 +1,8 @@
 ---
 name: deep-performance-audit
-description: Measure-first performance audit of a codebase. Baselines a representative workload, profiles to find the real hotspots, proposes behavior-preserving (isomorphic) optimizations ranked by impact, confidence, and effort, and proves each one keeps outputs identical. Use for "performance audit", "optimize the codebase", "why is this slow", "find inefficiencies", latency/throughput/memory work.
+description: >-
+  Audit or optimize latency, throughput, memory and efficiency. Baseline a
+  representative workload, profile hotspots, rank fixes and prove equivalent outputs.
 license: MIT
 ---
 

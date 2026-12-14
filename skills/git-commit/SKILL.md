@@ -99,9 +99,4 @@ What changed:
 - Per-tool timeout configuration in the tool registry
 ```
 
-## Reminders
-
-- **Never skip the "why" question** — it is the primary value of the commit message.
-- **WHY over WHAT** — spend most of the message on motivation and problem context, not on restating the diff.
-- **Think about the reader** — someone debugging this code in 6 months.
-- **Only staged changes matter** — don't pull in new or unstaged files.
+Write for someone debugging the code months later. Explain why the staged changes matter; exclude unstaged and untracked work.

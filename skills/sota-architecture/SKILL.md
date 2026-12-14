@@ -1,21 +1,11 @@
 ---
 name: sota-architecture
 description: >-
-  State-of-the-art software and system architecture rules (2026) for both
-  building and auditing. Use when designing, building, refactoring, or
-  extending system architecture — boundaries, DDD, hexagonal/clean
-  architecture, event-driven design, CQRS, sagas, messaging, caching,
-  sharding, multi-tenancy, resilience, scalability, 12-factor/cloud-native —
-  AND when auditing existing architecture for quality (design review,
-  anti-patterns like distributed monolith or shared database,
-  reliability/scalability assessment). Trigger keywords: architecture, system
-  design, microservices, monolith, serverless, bounded context, DDD,
-  aggregate, hexagonal, clean architecture, event-driven, Kafka,
-  messaging, pub/sub, stream, consumer, queue, saga, outbox,
-  idempotency, CQRS, resilience, circuit breaker, retry, timeout,
-  backpressure, caching, sharding, partitioning, multi-tenant, 12-factor,
-  cloud-native, feature flag, ADR, scalability, anti-pattern, design review,
-  architecture audit.
+  Design, extend, refactor or review system architecture for reliability and scale:
+  monoliths vs microservices, DDD, bounded contexts, hexagonal/clean architecture,
+  distributed systems, event-driven messaging, Kafka, saga/outbox, caching, sharding,
+  multi-tenancy, resilience, circuit breakers, retries, 12-factor, feature flags, ADRs
+  and anti-patterns.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -32,13 +22,7 @@ boundaries, distributed-systems, and resilience design. `sota-data-engineering`
 owns pipelines and CDC. `sota-async-concurrency` owns in-process concurrency.
 `sota-observability` owns telemetry.
 
-## Purpose
-
-Dense, enforceable rules for software and system architecture: choosing styles,
-drawing boundaries, surviving distributed systems, scaling state, and shipping
-cloud-natively. One rule set, two modes — apply the rules while **building**,
-or check code against them while **auditing**. All substance lives in `rules/`;
-this file routes you to the right one.
+Use the rules index for both design and review.
 
 ## BUILD mode — designing or writing code
 
@@ -64,7 +48,8 @@ this file routes you to the right one.
 
 ## AUDIT mode — reviewing existing code or designs
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 1. **Scope first.** Identify what you're auditing (whole system, one service, one
    PR) and read the matching rules files from the index. For a full architecture
@@ -99,15 +84,15 @@ this file routes you to the right one.
 
 ## Rules index
 
-| File | Topics | Read this when... |
+| File | Read this when... | Topics |
 |---|---|---|
-| [`rules/01-architecture-styles-and-decisions.md`](rules/01-architecture-styles-and-decisions.md) | Modular monolith vs microservices vs serverless, **monorepos (build-enforced visibility, CODEOWNERS enforcement, workspace lockfiles, affected-only CI and its global inputs, §2a)**, extraction forces, ADRs, evolutionary architecture, fitness functions, Type 1/2 decisions, retiring a service completely, Conway's law, strangler fig, buy vs build | Starting a system, proposing/justifying a service split or merge, reviewing whether the architecture style fits, setting up ADRs or CI architecture gates |
-| [`rules/02-domain-modeling-and-boundaries.md`](rules/02-domain-modeling-and-boundaries.md) | Bounded contexts, context maps, ubiquitous language, aggregates & invariants, hexagonal ports/adapters, clean-architecture dependency rule, ACLs, domain events, value objects, **how absence is encoded — the in-band-sentinel class and its three audit probes**, repositories, optimistic concurrency | Modeling a domain, defining module/service internals, reviewing layering and imports, fixing anemic models or god aggregates, wrapping vendors |
-| [`rules/03-distributed-systems-and-events.md`](rules/03-distributed-systems-and-events.md) | CAP/PACELC per-operation, idempotency mechanics, exactly-once myth, outbox/inbox, sagas (orchestration vs choreography, conservative leg ordering), reconciliation against an external system of record, event vs command, CQRS/event-sourcing adoption bar, DLQs, ordering, backpressure, schema evolution, contract tests, IDs & time, distributed locks and leases, checking a protocol's design with a model checker (TLA+/TLC, P, Quint) before building it | Anything crosses a network or a queue: designing/reviewing messaging, workflows spanning services, consistency questions, retry/duplicate bugs, integrations with a third party that holds authoritative state, API/event versioning |
-| [`rules/04-resilience-and-failure-design.md`](rules/04-resilience-and-failure-design.md) | Timeouts & deadline budgets, retries with jitter & budgets, circuit breakers, bulkheads, graceful degradation, fail open/closed, load shedding, liveness vs readiness, chaos engineering, SLOs, safe rollback/restart, stampedes, disaster recovery (RTO/RPO) | Designing or reviewing any integration point, incident follow-ups, "is this service production-ready", overload or cascading-failure concerns |
-| [`rules/05-scalability-state-and-data.md`](rules/05-scalability-state-and-data.md) | Stateless services, autoscaling signals, DB scaling order, replica staleness, caching tiers & invalidation, partitioning/sharding keys, data lifecycle/retention, multi-tenancy models & isolation, workload separation, async heavy work, large objects and blobs (presigned uploads) | Scaling questions, cache design/review, choosing shard or partition keys, building/auditing multi-tenant systems, read-after-write bugs |
-| [`rules/06-cloud-native-config-and-delivery.md`](rules/06-cloud-native-config-and-delivery.md) | 12-factor updated 2026: immutable artifacts, config & secrets, GitOps, disposability, observability (logs/metrics/traces/SLOs), backing services & dev/prod parity, feature-flag discipline, progressive delivery, expand/contract migrations, runbooks, cost signals | Setting up a new service's operational skeleton, reviewing deployability/config/secrets/flags, CI/CD and migration-safety review |
-| [`rules/07-anti-patterns-catalog.md`](rules/07-anti-patterns-catalog.md) | Distributed monolith, shared database, god services, premature microservices, leaky abstractions, sync chain of doom, event spaghetti, cache-as-truth, shared `common` libs, resume-driven design — each with detection signals, fix, default severity | Every audit (use as the detection playbook); in BUILD mode as the "never do this" list; naming and severity-rating a smell you've spotted |
+| [rules/01](rules/01-architecture-styles-and-decisions.md) | System style, splits/merges and CI gates | Monolith, services, serverless, extraction/retirement, Conway, strangler, buy/build, ADRs, fitness functions, Type 1/2 decisions. Monorepos: enforced visibility and CODEOWNERS, workspace locks, affected CI and global inputs. |
+| [rules/02](rules/02-domain-modeling-and-boundaries.md) | Domain design, layering and vendors | Context maps, ubiquitous language, aggregates, invariants, ports/adapters, inward dependencies, ACLs, events, value objects, absence/sentinel probes, repositories, optimistic concurrency, anemic or god models. |
+| [rules/03](rules/03-distributed-systems-and-events.md) | Any network or queue boundary | CAP/PACELC, idempotency, duplicates, exactly-once, outbox/inbox, saga orchestration and ordering, external reconciliation, events vs commands, CQRS/event sourcing, DLQs, backpressure, schema evolution and contract tests, IDs/time, leases/locks, protocol model checking (TLA+/TLC, P, Quint). |
+| [rules/04](rules/04-resilience-and-failure-design.md) | Integrations, incidents and production readiness | Deadlines, jitter/retry budgets, breakers, bulkheads, degradation, fail open/closed, shedding, health probes, chaos, SLOs, rollback/restart, stampedes and RTO/RPO. |
+| [rules/05](rules/05-scalability-state-and-data.md) | Scale, isolation and read-after-write | Statelessness, autoscaling, DB scaling, replica lag, cache tiers/invalidation, shard keys, retention, tenancy, workload separation, async jobs and presigned blobs. |
+| [rules/06](rules/06-cloud-native-config-and-delivery.md) | Operations, deployment and migration safety | 12-factor, immutable builds, config/secrets, GitOps, disposability, logs/metrics/traces/SLOs, backing services, parity, flags, progressive delivery, expand/contract, runbooks and costs. |
+| [rules/07](rules/07-anti-patterns-catalog.md) | Every audit and build prevention | Signals, fixes and severity for distributed monoliths, shared DBs/libs, god services, premature splits, leaky abstractions, sync chains, tangled events, cache-as-truth and resume-driven design. |
 
 ## Top-10 non-negotiables
 

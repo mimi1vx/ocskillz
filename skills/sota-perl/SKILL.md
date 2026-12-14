@@ -1,15 +1,10 @@
 ---
 name: sota-perl
 description: >-
-  State-of-the-art Perl 5 engineering (2026) for writing and auditing Perl
-  code. Covers supported Perl selection, cpanfile and CPAN dependencies,
-  Perl semantics and Unicode, modules and Moo APIs, errors, processes and
-  async I/O, perlsec and supply-chain hardening, NYTProf performance work,
-  Test2/prove, packaging, and CI. Use for Perl source, CPAN distributions,
-  cpanfile, Makefile.PL, dist.ini, Minilla, DBI, Mojolicious, IO::Async, XS,
-  tests, reviews, debugging, modernization, or security audits. Triggers:
-  Perl, .pl, .pm, .t, CPAN, PAUSE, cpanm, cpm, Carton, Perl::Critic,
-  perltidy, prove, Test2, Moo, DBI, Devel::NYTProf.
+  Write or review Perl 5 (.pl, .pm, .t), CPAN distributions, cpanfile and
+  dependencies. Covers cpm, Carton, Carmel, cpanm, perltidy, Perl::Critic,
+  Test2/prove, Moo, DBI, Mojolicious, IO::Async, security, profiling, packaging and
+  CI.
 license: MIT
 metadata:
   source: local synthesis from Perl and CPAN documentation
@@ -39,38 +34,29 @@ language-neutral test strategy, `sota-code-security` owns cross-language
 security architecture, and `deep-performance-audit` owns performance
 baselining and equivalence proof.
 
-## Purpose
-
-This skill serves two modes:
-
-- **BUILD**: write or modify production Perl to this standard.
-- **AUDIT**: inspect Perl code and report prioritized, evidenced findings.
-
-Read this file fully, then load only the relevant files under `rules/`.
-Every rule file ends with an audit checklist. Commands in those checklists
-produce leads; read the code and trace data flow before reporting findings.
+Read this entry fully, then only relevant rules. Verify checklist hits in code and trace
+data flow before reporting.
 
 ## BUILD mode
 
-1. **Establish the compatibility contract.** Inspect `use VERSION`, metadata,
-   CI matrices, `.perl-version`, and `perl -V`. Use only syntax supported by
-   the declared floor. New applications target a supported stable Perl;
-   libraries choose and test the oldest version their users actually need.
-2. **Keep dependency intent explicit.** Declare dependencies in `cpanfile` or
-   the repository's canonical metadata. Applications commit their existing
-   snapshot/lock and install in a clean environment; libraries publish
-   version ranges rather than forcing a consumer lock.
-3. **Write readable, lexical Perl.** Use a stable version bundle, lexical
-   variables, signatures where the floor permits, explicit context, lexical
-   filehandles, three-argument `open`, strict Unicode boundaries, and
-   documented return/error contracts.
-4. **Keep risky behavior explicit.** No shell-string execution, interpolated
-   SQL, string `eval`, unsafe deserialization, symbolic references, or
-   unchecked path use on untrusted input. Taint mode is defense in depth,
-   never a sandbox.
-5. **Own process and async lifetimes.** Reap every child, close inherited pipe
-   ends, bound queues and concurrency, set deadlines, propagate cancellation,
-   and use the event loop already selected by the application.
+1. Check `use VERSION`, metadata, CI, `.perl-version` and `perl -V`. Test the minimum;
+   target supported stable Perl for new apps and the oldest needed floor for libraries.
+   Use `v5.36+` where possible; no accidental experimental features or `:all`.
+2. Declare dependencies in `cpanfile` or canonical metadata. Deploy apps from committed
+   snapshots in clean matching environments; publish tested library ranges. Update
+   `CPAN::Audit`, check database age and audit interpreter and dependencies.
+3. Use lexical variables/handles, supported signatures, references for structures and
+   documented context, return and error contracts. Distinguish false from undefined.
+   Require three-argument `open` with deliberate `:encoding(UTF-8)` or `:raw`; check
+   `open`, writes, close and pipe status. Decode strictly and encode output; decide
+   normalization, malformed bytes, ASCII protocols and grapheme semantics explicitly.
+4. Bind SQL, allowlist authorized identifiers and define rollback. No hostile objects,
+   string `eval`, `s///ee`, `Storable` thaw/retrieve, YAML object tags, symbolic
+   references or unchecked paths across trust boundaries. Taint is no sandbox.
+5. Use list-form `system`/`exec` or multi-argument pipe `open`, trusted absolute paths,
+   `--` before user operands and checked status. Reap children, close unused
+   descriptors, bound queues/fan-out, set deadlines and handle cancellation and partial
+   I/O on the existing loop.
 6. **Test behavior.** Use the project's existing Test2/Test::More stack and
    `prove`; add focused tests for error paths, context-sensitive APIs,
    malformed bytes, and trust boundaries. Load `sota-testing` when writing
@@ -79,6 +65,8 @@ produce leads; read the code and trace data flow before reporting findings.
    format/lint with the configured profiles, run relevant tests, and audit
    dependencies when manifests changed. New-project defaults are `perl -c`,
    `perltidy --assert-tidy`, `perlcritic`, `prove -lr t`, and `cpan-audit`.
+8. Before optimizing, profile representative work with NYTProf and observe
+   DB/network latency separately. Benchmark equivalents and guard behavior with tests.
 
 ## AUDIT mode
 
@@ -133,45 +121,13 @@ explicitly clean areas, and anything not reviewed.
 
 | File | Read this when... |
 |---|---|
-| [rules/01-tooling-project-dependencies.md](rules/01-tooling-project-dependencies.md) | Selecting Perl/tooling; editing cpanfile, snapshots, Makefile.PL, dist.ini, minil.toml, perltidy/critic config, dependency installs, or project layout |
-| [rules/02-semantics-idioms.md](rules/02-semantics-idioms.md) | Writing general Perl; handling context, truthiness, references, signatures, regexes, Unicode, filehandles, scoping, or language-version compatibility |
-| [rules/03-modules-apis-oo-errors.md](rules/03-modules-apis-oo-errors.md) | Designing modules, exports, public APIs, Moo/Moose or blessed objects, exceptions, cleanup, logging, and compatibility |
-| [rules/04-concurrency-async-processes.md](rules/04-concurrency-async-processes.md) | Forking, subprocess supervision, IPC, signals, threads, IO::Async/Future, Mojo promises, timeouts, cancellation, or graceful shutdown |
-| [rules/05-security-supply-chain.md](rules/05-security-supply-chain.md) | Handling untrusted input, files, SQL, commands, regexes, Unicode identifiers, deserialization, secrets, CPAN installs, or security audits |
-| [rules/06-performance.md](rules/06-performance.md) | Investigating speed, memory, startup, regex, DBI, serialization, allocation, XS, benchmarks, or performance claims |
-| [rules/07-testing-ci-packaging.md](rules/07-testing-ci-packaging.md) | Writing/running tests, coverage, property/fuzz checks, CI matrices, CPAN metadata, author/release tests, tarballs, PAUSE releases, or provenance |
-
-## Top-10 non-negotiables
-
-1. **Use a declared stable version bundle and test the declared minimum.** New
-   code uses `use v5.36` or newer when compatibility permits; never enable
-   `:all` or experimental features accidentally. (rules/01, 02)
-2. **No shell strings from variable data.** Use list-form `system`/`exec` or
-   multi-argument pipe `open`, absolute executables where trust matters, `--`
-   before user operands, deadlines, and checked exit status. (rules/05)
-3. **Lexical handles and three-argument `open` only.** Set `:encoding(UTF-8)`
-   or `:raw` deliberately; check `open`, `close`, writes, and pipe status.
-   (rules/02, 05)
-4. **SQL values are always bound.** Identifiers come from an authorization-
-   checked allowlist; transactions have explicit rollback behavior. (rules/05)
-5. **Never deserialize hostile Perl objects or execute hostile text.** No
-   string `eval`, `s///ee`, Storable thaw/retrieve, or YAML Perl/object tags
-   across a trust boundary. (rules/05)
-6. **Decode bytes strictly at input and encode at output.** `use utf8` affects
-   source, not I/O; malformed input, normalization, ASCII-only protocols, and
-   grapheme semantics are explicit decisions. (rules/02, 05)
-7. **Every child and async operation has an owner.** Reap children, close
-   unused descriptors, bound fan-out, set deadlines, and define cancellation
-   and partial-I/O behavior. Do not mix event loops casually. (rules/04)
-8. **Context is part of the API.** Avoid surprising scalar/list differences;
-   distinguish false from undefined; use references for structured arguments
-   and returns. (rules/02, 03)
-9. **Applications deploy from a committed snapshot in a clean, matching
-   environment; CPAN libraries publish tested ranges.** Update CPAN::Audit,
-   check database age, and audit the interpreter and dependencies. (rules/01, 05)
-10. **No optimization without evidence.** Profile representative work with
-    NYTProf and separately observe DB/network latency; benchmark equivalent
-    implementations and protect behavior with tests. (rules/06)
+| [rules/01](rules/01-tooling-project-dependencies.md) | Selecting Perl/tooling; editing cpanfile, snapshots, Makefile.PL, dist.ini, minil.toml, perltidy/critic config, dependency installs, or project layout |
+| [rules/02](rules/02-semantics-idioms.md) | Writing general Perl; handling context, truthiness, references, signatures, regexes, Unicode, filehandles, scoping, or language-version compatibility |
+| [rules/03](rules/03-modules-apis-oo-errors.md) | Designing modules, exports, public APIs, Moo/Moose or blessed objects, exceptions, cleanup, logging, and compatibility |
+| [rules/04](rules/04-concurrency-async-processes.md) | Forking, subprocess supervision, IPC, signals, threads, IO::Async/Future, Mojo promises, timeouts, cancellation, or graceful shutdown |
+| [rules/05](rules/05-security-supply-chain.md) | Handling untrusted input, files, SQL, commands, regexes, Unicode identifiers, deserialization, secrets, CPAN installs, or security audits |
+| [rules/06](rules/06-performance.md) | Investigating speed, memory, startup, regex, DBI, serialization, allocation, XS, benchmarks, or performance claims |
+| [rules/07](rules/07-testing-ci-packaging.md) | Writing/running tests, coverage, property/fuzz checks, CI matrices, CPAN metadata, author/release tests, tarballs, PAUSE releases, or provenance |
 
 ## Primary references
 

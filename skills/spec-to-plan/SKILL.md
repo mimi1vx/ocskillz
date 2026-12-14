@@ -1,6 +1,9 @@
 ---
 name: spec-to-plan
-description: "Transform project descriptions and feature requests into comprehensive specifications and actionable task lists. Use when the user wants to: (1) Create a specification from a project/feature description, (2) Generate a detailed plan with task breakdown, (3) Clarify requirements before implementation, (4) Convert ideas into structured development plans with progress tracking. Works with or without existing codebase files."
+description: >-
+  Turn a project description or feature request into a specification, clarified
+  requirements and a detailed implementation plan with task tracking, with or without
+  existing code.
 license: MIT
 metadata:
   adapted-from: mattpocock/skills@abeeaf9 (grilling, to-tickets)
@@ -10,17 +13,7 @@ metadata:
 
 This skill guides the process of transforming project descriptions into clear specifications and actionable task lists for developers.
 
-## Process Overview
-
-The skill follows a five-phase workflow:
-
-1. **Create Initial Specification** - Analyze the feature/project description
-2. **Clarify Questions** - Work the design tree in frontier rounds until no ambiguity remains
-3. **Generate Markdown Spec** - Produce detailed specification document (presented as `spec.md` in chat)
-4. **Create Comprehensive Todo** - Break down into vertical-slice tasks with blocking edges
-5. **Output Plan Markdown** - Generate final `plan.md` with progress tracking (presented in chat)
-
-**Final deliverables:** Both specification and plan content are provided as markdown in the conversation.
+Present both `spec.md` and `plan.md` as Markdown in chat.
 
 ## Scale to the Task
 
@@ -170,28 +163,4 @@ Fix any gap, or list it as an open question.
 
 Both the specification and plan are provided as markdown content in the conversation.
 
-## Workflow Tips
-
-**When to analyze codebase:**
-- If user provides files → analyze them thoroughly
-- If no files → work from description or ask for project details
-
-**Question iteration:**
-- Ask the whole frontier in each round, with a recommended answer for each
-- Wait for all answers before proceeding
-- Continue until the frontier is empty and the user confirms
-
-**Scope management:**
-- Always ask about desired depth when uncertain
-- Keep steps elegant and minimal
-- Ensure seamless integration with existing codebase
-
-**Output quality:**
-- Plans should lead to simple, elegant, minimal code
-- No extra complexity beyond discussed requirements
-- All steps should be modular and implementable
-
-## Reference Files
-
-- `references/phase1_spec_prompt.md` - Initial specification prompt template
-- `references/phase2_plan_prompt.md` - Plan generation prompt with examples
+Analyze supplied files thoroughly; otherwise use the description or ask for details. Clarify uncertain depth. Keep tasks minimal, modular and compatible with the existing codebase.

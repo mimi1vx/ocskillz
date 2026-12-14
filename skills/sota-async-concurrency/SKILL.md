@@ -1,16 +1,10 @@
 ---
 name: sota-async-concurrency
 description: >-
-  State-of-the-art rules for writing and auditing asynchronous and concurrent
-  code across runtimes (Python asyncio, JS/Node, Go, Rust, JVM). Use when
-  building anything with async/await, threads, processes, event loops, task
-  groups, channels, or queues — and when auditing existing code for race
-  conditions, deadlocks, leaked tasks, blocked event loops, missing
-  cancellation, or backpressure failures. Not for latency/throughput profiling
-  and optimization — use deep-performance-audit. Trigger keywords: async, await,
-  concurrency, parallelism, threads, race condition, deadlock, event loop,
-  channels, queues, semaphore, mutex, cancellation, timeout, backpressure,
-  task group, goroutine, tokio, asyncio.
+  Write or audit async and concurrent code across runtimes (asyncio, JS promises, JVM
+  threads, Go goroutines, Rust tokio). Use for async/await, tasks, channels, queues,
+  locks, semaphores, races, deadlocks, leaks, event-loop blocking, cancellation,
+  timeouts and backpressure. For profiling or optimization use deep-performance-audit.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -28,16 +22,8 @@ design, correctness, the bug catalog, and audit severity. Language skills
 own runtime APIs and runner syntax. `deep-performance-audit` owns
 latency/throughput methodology. `debug-loop` owns reproduce/fix sequence.
 
-## Purpose
-
-Concurrency bugs are the most expensive class of defect: they pass tests, ship,
-and then corrupt data or hang production under load. This skill encodes the
-2026 state of the art for concurrent design and the bug catalog auditors need
-to spot defects **by reading code**, without reproducing them. Concepts are
-cross-language; per-runtime notes are inlined where semantics genuinely differ
-(GIL, goroutine scheduling, tokio executors, Node's single loop).
-
-Two operating modes. Pick one explicitly before starting.
+Choose BUILD or AUDIT explicitly. Account for runtime semantics; audit by inspection
+even without reproduction.
 
 ## BUILD mode
 
@@ -70,7 +56,8 @@ When writing new concurrent code:
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 When auditing existing code, you find races, deadlocks, and leaks by reading —
 grep is your debugger. Workflow:
@@ -121,13 +108,13 @@ Fix: concrete minimal change (primitive, bound, timeout value, scope).
 
 | File | Read this when... |
 |---|---|
-| [`rules/01-models-and-structure.md`](rules/01-models-and-structure.md) | Choosing event loop vs threads vs processes vs actors; CPU/I-O decision tree; structured concurrency, task groups, no orphaned tasks |
-| [`rules/02-correctness.md`](rules/02-correctness.md) | Reasoning about data races vs race conditions, atomicity, memory ordering/visibility, TOCTOU, deadlock prevention, livelock, starvation, idempotency under retries |
-| [`rules/03-primitives.md`](rules/03-primitives.md) | Picking or reviewing mutexes, RwLocks, semaphores, condition variables, channels (bounded vs unbounded), select/race, once/lazy init |
-| [`rules/04-event-loop-hygiene.md`](rules/04-event-loop-hygiene.md) | Anything runs on an event loop: blocking calls, CPU work, offloading to pools, long-task chunking, microtask vs macrotask |
-| [`rules/05-cancellation-timeouts-shutdown.md`](rules/05-cancellation-timeouts-shutdown.md) | Timeout policy, propagating cancellation (context/AbortSignal/CancelledError), cleanup on cancel, graceful shutdown sequencing, retry interplay (cancellable backoff) |
-| [`rules/06-backpressure-flow-control.md`](rules/06-backpressure-flow-control.md) | Queues between components, producer/consumer rate mismatch, load shedding, token buckets, pull-based streaming |
-| [`rules/07-audit-bug-catalog.md`](rules/07-audit-bug-catalog.md) | AUDIT mode: the signature, severity, and fix for every common async bug — fire-and-forget, missing await, lock-across-await, retry storms, thundering herd, unbounded spawns, ambient per-request context (tenant, user) not reset |
+| [rules/01](rules/01-models-and-structure.md) | Choosing event loop vs threads vs processes vs actors; CPU/I-O decision tree; structured concurrency, task groups, no orphaned tasks |
+| [rules/02](rules/02-correctness.md) | Reasoning about data races vs race conditions, atomicity, memory ordering/visibility, TOCTOU, deadlock prevention, livelock, starvation, idempotency under retries |
+| [rules/03](rules/03-primitives.md) | Picking or reviewing mutexes, RwLocks, semaphores, condition variables, channels (bounded vs unbounded), select/race, once/lazy init |
+| [rules/04](rules/04-event-loop-hygiene.md) | Anything runs on an event loop: blocking calls, CPU work, offloading to pools, long-task chunking, microtask vs macrotask |
+| [rules/05](rules/05-cancellation-timeouts-shutdown.md) | Timeout policy, propagating cancellation (context/AbortSignal/CancelledError), cleanup on cancel, graceful shutdown sequencing, retry interplay (cancellable backoff) |
+| [rules/06](rules/06-backpressure-flow-control.md) | Queues between components, producer/consumer rate mismatch, load shedding, token buckets, pull-based streaming |
+| [rules/07](rules/07-audit-bug-catalog.md) | AUDIT mode: the signature, severity, and fix for every common async bug — fire-and-forget, missing await, lock-across-await, retry storms, thundering herd, unbounded spawns, ambient per-request context (tenant, user) not reset |
 
 ## Per-language detail
 
@@ -143,31 +130,19 @@ This skill holds the cross-runtime model. Each language skill carries its runtim
 
 ## Top 10 non-negotiables
 
-1. **No orphaned tasks.** Every spawned task has an owner that awaits/joins it
-   or cancels it on scope exit. Fire-and-forget requires an error handler and a
-   written reason.
-2. **No unbounded queues or channels.** An unbounded queue is a memory leak
-   with extra steps. Choose a capacity and a full-policy (block, drop, shed).
-3. **Never block the event loop.** No sync I/O, sync crypto, or CPU loops on
-   the loop thread — offload to a worker pool.
-4. **Never hold a *blocking* lock across an await point.** It serializes the system at
-   best and deadlocks it at worst. The **stated exception**: when exclusive access genuinely
-   must span an await — a protocol exchange on one connection, say — use the runtime's
-   *async-aware* mutex (`tokio::sync::Mutex`, `asyncio.Lock`) and accept the serialization
-   you are buying. [`sota-rust` rules/04](../sota-rust/rules/04-async-tokio.md) prescribes exactly that case; without this exception
-   the two skills contradict each other on the same code.
-5. **Every await has a timeout policy.** External calls get explicit deadlines;
-   internal ones inherit a scope deadline. "Forever" is a decision, not a
-   default.
-6. **No check-then-act on shared state.** Make the check and the act atomic:
-   one lock region, an atomic primitive, or a DB constraint/UPSERT.
-7. **Acquire locks in one global order**, and never call unknown/user code
-   while holding a lock.
-8. **Cancellation propagates and cleans up.** Catch-and-rethrow CancelledError;
-   pass context/AbortSignal down every call chain that can block.
-9. **Retries are bounded, jittered, and idempotent.** Exponential backoff +
-   full jitter + retry budget; never retry a non-idempotent operation without a
-   dedupe key.
-10. **Condition-variable waits loop on the predicate** (`while not pred:
-    wait()`), and shutdown follows the sequence: stop accepting → drain with
-    deadline → cancel stragglers → release resources.
+1. Own and join or cancel each task on scope exit. Fire-and-forget needs an error
+   handler and written reason.
+2. Bound queues/channels and specify block, drop or shed on full.
+3. Offload synchronous I/O, crypto and CPU loops from event loops to workers.
+4. Never hold blocking locks across awaits. If exclusivity must span await, accept
+   serialization with an async-aware mutex
+   ([sota-rust rules/04](../sota-rust/rules/04-async-tokio.md)).
+5. Set external deadlines; inherit internal scope deadlines. Decide infinite waits explicitly.
+6. Make shared checks and actions atomic via a lock, atomic primitive or DB constraint/UPSERT.
+7. Acquire locks in global order; never call unknown code under lock.
+8. Clean up on cancellation, rethrow CancelledError and propagate context/AbortSignal
+   through blocking chains.
+9. Budget retries with exponential backoff and full jitter. Retry only idempotent or
+   deduplicated work.
+10. Loop condition waits on predicates. Stop intake → deadline-bounded drain → cancel
+    stragglers → release resources.

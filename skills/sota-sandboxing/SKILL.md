@@ -1,6 +1,11 @@
 ---
 name: sota-sandboxing
-description: State-of-the-art sandboxing and isolation engineering (2026). Use when designing isolation for untrusted code, untrusted input parsing, multi-tenant workloads, or AI/agent execution — and when auditing existing systems for isolation gaps. Covers least privilege, defense in depth, isolation boundary selection (VM/microVM/gVisor/container/process/WASM), Linux primitives (namespaces, cgroups v2, seccomp-bpf, Landlock, AppArmor/SELinux, capabilities), Docker/OCI and Kubernetes hardening, privilege separation and broker patterns, subprocess hygiene, and agent tool/egress scoping. Trigger keywords — sandboxing, sandbox, isolation, least privilege, container hardening, container escape, seccomp, Landlock, namespaces, gVisor, Kata, Firecracker, microVM, pod security, untrusted code, untrusted input processing, risky parser, privilege separation, WASM sandbox, V8 isolate, agent code execution, egress allowlist, multi-tenant isolation.
+description: >-
+  Design or audit isolation for untrusted code, risky parsers, multi-tenant workloads
+  and AI agents. Covers least privilege, privilege separation, namespaces, cgroups v2,
+  seccomp, Landlock, AppArmor/SELinux, container escape prevention, Docker/Kubernetes
+  hardening, microVMs, Firecracker, gVisor, Kata, WASM, V8 isolates, subprocesses,
+  agent tools and egress allowlists.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -13,19 +18,8 @@ Read repository instructions first. This skill owns isolation-boundary choice
 and enforcement; `sota-code-security` owns application authorization and
 prompt-injection controls.
 
-## Purpose
-
-Engineer and audit isolation boundaries so that compromise of a workload —
-untrusted code, a parser fed attacker bytes, a tenant, or an AI agent — is
-contained by design. The skill encodes 2026 state of the art: allowlist-first
-least privilege, boundary strength matched to threat class, kernel primitives
-composed correctly, hardened container/microVM deployment, application-level
-privilege separation, and agent-specific containment (lethal trifecta, egress
-control, ephemeral execution).
-
-Two modes. Pick one explicitly at the start of the task.
-
----
+Choose BUILD or AUDIT explicitly. Match isolation strength to the threat and contain
+compromise with allowlisted least privilege.
 
 ## BUILD mode
 
@@ -55,7 +49,8 @@ inside-the-sandbox verification probe, and the residual-risk list.
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 Use when reviewing existing code/infra for isolation gaps.
 
@@ -98,11 +93,11 @@ every workload audited.
 
 | File | Read this when... |
 |---|---|
-| [`rules/01-isolation-boundaries.md`](rules/01-isolation-boundaries.md) | choosing or judging the isolation boundary itself: threat classification (untrusted code vs input vs multi-tenant), boundary strength ranking (hardware > VM > microVM > gVisor > container > process > runtime), defense-in-depth layering, verifying a boundary with a probe, fail-closed, ephemerality, anti-patterns, model inference runtimes and native-object deserialization as named workloads. Read first in every engagement. |
-| [`rules/02-linux-os-hardening.md`](rules/02-linux-os-hardening.md) | building or auditing anything on a Linux kernel: namespaces (incl. userns dual nature), cgroups v2 budgets, deny-by-default seccomp-bpf (with JSON fragment + never-allow syscall list), Landlock, capabilities drop-ALL, no-new-privileges, read-only rootfs, AppArmor/SELinux, systemd sandboxing directives. |
-| [`rules/03-containers-microvms.md`](rules/03-containers-microvms.md) | Docker/OCI images and run flags (good/bad Dockerfile, prohibited flags/mounts, read-only data mounts, GPU and network-bandwidth limits, published ports vs host firewall, default bridge), choosing gVisor vs Kata vs Firecracker (GPU tenant sharing and memory scrubbing), Kubernetes pod security (restricted PSA, securityContext template incl. AppArmor and procMount, RBAC/service-account tokens, default-deny NetworkPolicy), runtime detection (Falco/Tetragon; device-node and metadata-endpoint alerts). |
-| [`rules/04-process-app-sandboxing.md`](rules/04-process-app-sandboxing.md) | isolating risky code inside your own app: sandboxed parser workers for image/PDF/archive handling, broker/privilege-separation pattern, pledge/unveil-style lockdown sequencing, WASM/wasmtime + WASI capabilities, V8 isolates' real guarantees, subprocess hygiene (no shell=True, argv, clean env), macOS (sandbox-exec reality, App Sandbox, ES). |
-| [`rules/05-ai-agent-sandboxing.md`](rules/05-ai-agent-sandboxing.md) | any LLM/agent workload: model-generated code execution, prompt injection as confused-deputy, lethal trifecta analysis, the in-sandbox verification probe, tool permission scoping/broker design, per-instance agent identity, MCP server risk and local MCP server sandboxing, developer-machine agent permission baselines, FQDN egress allowlists + DNS exfil, time/memory/output/spend limits, fleet-wide out-of-band kill switch and rollback, high-risk action audit fields and named agent detection thresholds, graduated automatic containment, multi-agent and computer-use containment. |
+| [rules/01](rules/01-isolation-boundaries.md) | choosing or judging the isolation boundary itself: threat classification (untrusted code vs input vs multi-tenant), boundary strength ranking (hardware > VM > microVM > gVisor > container > process > runtime), defense-in-depth layering, verifying a boundary with a probe, fail-closed, ephemerality, anti-patterns, model inference runtimes and native-object deserialization as named workloads. Read first in every engagement. |
+| [rules/02](rules/02-linux-os-hardening.md) | building or auditing anything on a Linux kernel: namespaces (incl. userns dual nature), cgroups v2 budgets, deny-by-default seccomp-bpf (with JSON fragment + never-allow syscall list), Landlock, capabilities drop-ALL, no-new-privileges, read-only rootfs, AppArmor/SELinux, systemd sandboxing directives. |
+| [rules/03](rules/03-containers-microvms.md) | Docker/OCI images and run flags (good/bad Dockerfile, prohibited flags/mounts, read-only data mounts, GPU and network-bandwidth limits, published ports vs host firewall, default bridge), choosing gVisor vs Kata vs Firecracker (GPU tenant sharing and memory scrubbing), Kubernetes pod security (restricted PSA, securityContext template incl. AppArmor and procMount, RBAC/service-account tokens, default-deny NetworkPolicy), runtime detection (Falco/Tetragon; device-node and metadata-endpoint alerts). |
+| [rules/04](rules/04-process-app-sandboxing.md) | isolating risky code inside your own app: sandboxed parser workers for image/PDF/archive handling, broker/privilege-separation pattern, pledge/unveil-style lockdown sequencing, WASM/wasmtime + WASI capabilities, V8 isolates' real guarantees, subprocess hygiene (no shell=True, argv, clean env), macOS (sandbox-exec reality, App Sandbox, ES). |
+| [rules/05](rules/05-ai-agent-sandboxing.md) | any LLM/agent workload: model-generated code execution, prompt injection as confused-deputy, lethal trifecta analysis, the in-sandbox verification probe, tool permission scoping/broker design, per-instance agent identity, MCP server risk and local MCP server sandboxing, developer-machine agent permission baselines, FQDN egress allowlists + DNS exfil, time/memory/output/spend limits, fleet-wide out-of-band kill switch and rollback, high-risk action audit fields and named agent detection thresholds, graduated automatic containment, multi-agent and computer-use containment. |
 
 ---
 

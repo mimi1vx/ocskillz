@@ -1,20 +1,10 @@
 ---
 name: sota-rust
 description: >-
-  State-of-the-art Rust engineering (2026) for writing and auditing Rust code.
-  Covers idiomatic ownership and API design, error handling and panic policy,
-  unsafe discipline with Miri, formal verification (Kani proof harnesses, Flux
-  refinement types), async/tokio (cancellation safety, structured
-  concurrency, graceful shutdown), security and supply chain (cargo
-  audit/deny/vet, integer overflow, serde hardening, zeroize), performance
-  (profiling, allocation reduction, release profiles), and tooling/CI (clippy
-  policy, nextest, MSRV, feature hygiene, edition 2024). Use when writing new
-  Rust code, reviewing or auditing existing Rust, designing crate APIs,
-  debugging borrow checker or Send/Sync errors, or hardening Rust services.
-  Triggers: Rust, cargo, crate, tokio, unsafe, lifetime, borrow checker,
-  clippy, async Rust, Cargo.toml, thiserror, anyhow, serde, Miri, MSRV,
-  std::process::Command, subprocess, spawn a process, Kani, cargo kani, flux-rs,
-  formal verification, proof harness.
+  Write, debug or review Rust code and Cargo.toml: ownership, borrow checker,
+  lifetimes, traits, errors, async Rust, tokio, channels, unsafe, FFI, Miri, Cargo
+  supply chain, subprocesses, paths, serde, profiling, rustfmt, clippy, MSRV, editions
+  and formal verification (Kani, Flux, proof harnesses).
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -45,18 +35,9 @@ using rustup; in CI, follow the repository's existing toolchain provisioning.
 owns baseline/profile/equivalence methodology; this skill owns Rust-specific
 test runner and optimization mechanics.
 
-## Purpose
-
-This skill encodes the 2026 state of the art for production Rust: the idioms,
-security posture, performance discipline, and CI baseline expected of an
-expert Rust codebase. Baseline as of mid-2026: the system-installed Rust
-version when it satisfies the repository's declared requirements (Rust ≥1.85),
-edition 2024 where supported, and tokio still 1.x. Verify the latest toolchain
-release at blog.rust-lang.org. It serves two modes — **BUILD** (write new code to this
-standard) and **AUDIT** (find where existing code falls short, with severity
-and evidence). The detailed rules live in `rules/*.md`; load only the files
-relevant to the task (see index below). Every rules file ends with an "Audit
-checklist" of grep/clippy patterns — use those verbatim in AUDIT mode.
+Use system Rust when it meets project requirements (mid-2026 baseline: ≥1.85, edition
+2024 where supported, Tokio 1.x). Verify releases at blog.rust-lang.org. Select rules by
+index; use their audit checklist patterns verbatim in AUDIT mode.
 
 ## BUILD mode
 
@@ -97,7 +78,8 @@ When writing or modifying Rust code:
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 When reviewing or auditing existing Rust:
 
@@ -153,15 +135,15 @@ fixes with outsized value).
 
 | File | Read this when... |
 |---|---|
-| [rules/01-ownership-and-api-design.md](rules/01-ownership-and-api-design.md) | Designing structs/traits/modules/workspaces; fighting the borrow checker; deciding clone vs borrow vs Rc/Arc; newtype, typestate, builder patterns; sealed traits, coherence; comparison-trait (`Eq`/`Ord`) invariants and the 1.98 derived-`PartialOrd` fast path; exhaustive matching; iterator-chain idioms; **money as integer minor units or decimal, and arithmetic edge cases (NaN/`inf` from `parse::<f64>`, `MIN / -1`, `Duration::try_from_secs_f64`, §3)** |
-| [rules/02-errors-and-panics.md](rules/02-errors-and-panics.md) | Choosing thiserror vs anyhow/eyre; designing error enums; unwrap/expect policy and invariant messages; context discipline; panic policy for servers, FFI (a panic leaving `extern "C"` aborts since 1.81), and `Drop` (no panic in destructors); `assert!` is a panic and `debug_assert!` is not a check in release; Option/Result combinator flow; **not unwrapping an `Option` back into a sentinel** (`unwrap_or(-1)`, `serde(default)` on numbers) |
-| [rules/03-unsafe-discipline.md](rules/03-unsafe-discipline.md) | Writing or reviewing ANY `unsafe`; SAFETY comment standards; UB catalog (aliasing, uninit, transmute, FFI lifetimes); **the FFI boundary** (values of restricted types arriving from C, null pointers and callbacks, `core::ffi` widths, bindgen/cbindgen, opaque handles); **leak APIs** (`mem::forget`, `Box::leak`, `into_raw` without `from_raw`); Miri/sanitizers/loom in CI; cargo-geiger; soundness review protocol |
-| [rules/04-async-tokio.md](rules/04-async-tokio.md) | Anything async: tokio, spawn vs spawn_blocking, Send/Sync bound errors, `select!` and cancellation safety, JoinSet/TaskTracker, channel selection, locks across await, async traits, graceful shutdown; **request-scoped state: `task_local!` scope, never a `thread_local!` (§4)** |
-| [rules/05-security-supply-chain.md](rules/05-security-supply-chain.md) | Network-facing or deployed code; adding dependencies; cargo audit/deny/vet; integer overflow on untrusted input; panic-DoS; zeroize/constant-time for secrets; serde hardening (untagged enums, size limits); service-edge defaults; **outbound requests to a caller-influenced URL (SSRF: reqwest `dns_resolver` connect-time check, redirect policy, IP literals, §7)**; **regex as a control (`regex::escape`, whole-input anchors, `fancy-regex` backtracking limit, §7)**; **app-set cookie attributes and debug build / tokio-console in production (§7)**; **raw-SQL sinks (sqlx `QueryBuilder::push`/`AssertSqlSafe`, diesel `sql_query`/`sql::<T>`, §7)**; spawning external programs moved to [rules/08](rules/08-external-programs.md) |
-| [rules/06-performance.md](rules/06-performance.md) | Performance work or claims: profiling (samply/perf/flamegraph, criterion/divan), allocation reduction (Cow/SmallVec/buffer reuse), accidental clones, iterator fusion, release profile (LTO, codegen-units, panic=abort), PGO; hasher choice vs HashDoS (unkeyed FxHash/fnv vs runtime-seeded ahash, §4) |
-| [rules/07-tooling-ci.md](rules/07-tooling-ci.md) | Setting up or auditing repo scaffolding: clippy policy and pedantic triage, rustfmt, nextest, MSRV declaration+testing, **build config outside `Cargo.toml`** (`RUSTFLAGS`/`.cargo/config.toml` in any ancestor overriding the profile, `rustc-wrapper`, dev/test profiles keeping overflow checks, stable channel, target tier), additive feature flags, docs.rs discipline, edition 2024 migration (newly `unsafe` `env::set_var`), crates.io Trusted Publishing (GitHub Actions; GitLab.com public beta), CI baseline. **Test *strategy* — suite shape, TDD, doubles, test data, flake policy — lives in [`sota-testing`](../sota-testing/SKILL.md); load it for any build that writes logic. This file owns Rust runner mechanics only.** |
-| [rules/08-external-programs.md](rules/08-external-programs.md) | Spawning processes with `std::process::Command`: argv vs shell, `.bat`/`.cmd` on Windows, environment and working directory, kill-and-wait on every exit path, deadlines, output limits (formerly [rules/05](rules/05-security-supply-chain.md) section 9, now §1); **code evaluation from input — mlua stdlib, rhai limits, `libloading` (R9.8)** |
-| [rules/09-formal-verification.md](rules/09-formal-verification.md) | Proving rather than sampling: Kani harnesses (panic, overflow, out-of-bounds and pointer validity over every input within a bound; function and loop contracts; `autoharness`), Flux refinement types for index/length relations; **vacuity** (a proof over zero executions prints the same success line — the trailing `cover!()` and the cover gate), mutation adequacy of postconditions, the unstable flags that silently change what is checked, and soundness limits of contracts on `unsafe` code. BUILD and AUDIT both |
+| [rules/01](rules/01-ownership-and-api-design.md) | Structs, traits, modules and workspaces; borrowing vs cloning/Rc/Arc, newtypes, typestate, builders, sealing/coherence, Eq/Ord invariants, 1.98 PartialOrd, exhaustive matching, iterators. Money in minor units/decimal; NaN/inf, MIN / -1 and Duration conversion. |
+| [rules/02](rules/02-errors-and-panics.md) | Error enums, thiserror vs anyhow/eyre, unwrap/expect, context, Option/Result and sentinel defaults. Server, FFI and Drop panics (extern C escape aborts since 1.81); assert! panics, debug_assert! disappears in release. |
+| [rules/03](rules/03-unsafe-discipline.md) | Every unsafe change: SAFETY proofs, aliasing, uninitialized data, transmute, FFI lifetimes, restricted values, nulls, callbacks, widths, bindings, opaque handles, leaks/raw ownership, Miri, sanitizers, loom, cargo-geiger and soundness review. |
+| [rules/04](rules/04-async-tokio.md) | All async: Tokio spawning, blocking, Send/Sync, select! cancellation, JoinSet/TaskTracker, channels, locks, traits and shutdown. Request state uses task_local!, never thread_local!. |
+| [rules/05](rules/05-security-supply-chain.md) | Networking, deployments or dependencies: cargo audit/deny/vet, overflow, panic DoS, secrets, serde limits, edge defaults. URL checks at connect (reqwest dns_resolver, redirects, IP literals), regex escaping/anchors/backtracking, cookies, production debug/tokio-console and raw SQL (sqlx, diesel). Processes → 08. |
+| [rules/06](rules/06-performance.md) | Performance claims: samply/perf/flamegraph, criterion/divan, Cow/SmallVec, buffers, clones, iterator fusion, LTO, codegen units, abort, PGO and hash choice vs HashDoS. |
+| [rules/07](rules/07-tooling-ci.md) | Setup and CI: Clippy/pedantic, rustfmt, nextest, MSRV, RUSTFLAGS, ancestor .cargo/config.toml, rustc-wrapper, overflow checks, channel/target tier, additive features, docs.rs, edition 2024 (unsafe env::set_var), crates.io Trusted Publishing. Load [sota-testing](../sota-testing/SKILL.md) for every logic build; this file covers runner mechanics. |
+| [rules/08](rules/08-external-programs.md) | std::process::Command: argv vs shell, Windows batch files, environment, cwd, kill and wait on every exit, deadlines and output limits. Input evaluation via mlua, rhai or libloading. |
+| [rules/09](rules/09-formal-verification.md) | Build and audit proofs: Kani bounds for panics, overflow, indexing and pointers, function/loop contracts, autoharness and Flux refinements. Require trailing cover!() and cover gate against vacuity; check postcondition mutations, unstable flags and unsafe contract soundness. |
 
 ## Top-10 non-negotiables
 

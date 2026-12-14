@@ -69,14 +69,4 @@ does without checking. State uncertainty plainly rather than smoothing over
 it. Flag risks the way a careful colleague would, not the way the change's
 author would defend it.
 
-## Anti-Patterns
-
-| Don't | Why |
-|-------|-----|
-| Walk the diff file-by-file | Files rarely match behavioral units; the reader loses the thread |
-| Dump every topic in one message | Defeats the pacing that makes a large diff digestible |
-| Ask "shall I continue?" after every step | Slows the reader down; "okay" already means continue |
-| Explain what the code does line by line | The point is the *change*, not a code walkthrough of the result |
-| Treat "I understand" as "I approve" | Understanding and approval are different acts — don't conflate them |
-
-This is a discussion, not an edit session — don't change code unless asked.
+Explain the change rather than narrating lines. Understanding is not approval; edit only when asked.

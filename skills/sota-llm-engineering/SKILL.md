@@ -1,7 +1,11 @@
 ---
 name: sota-llm-engineering
 description: >-
-  State-of-the-art LLM application engineering rules for BUILDING and AUDITING LLM-powered features. Use whenever building, modifying, or reviewing anything that calls a language model — chat features, RAG pipelines, agents and tool use, structured extraction, classification, summarization, embeddings/vector search, evals and regression gates, prompt or context engineering, model selection/routing, fine-tuning decisions, or LLM cost/latency/observability work. Trigger keywords: LLM, AI feature, prompt, system prompt, context window, RAG, retrieval, embeddings, vector DB, rerank, chunking, agent, tool use, MCP, multi-agent, evals, golden set, LLM-as-judge, fine-tuning, model selection, routing, structured output, JSON schema, prompt caching, token budget, counting tokens, instruction file size, tokenizer, hallucination, grounding. Covers build-quality only — for prompt-injection/agent-security use sota-code-security rules/08 and sota-sandboxing rules/05.
+  Build, change or audit LLM applications: chat, RAG, embeddings, vector search,
+  reranking, agents, MCP, tool use, structured output, extraction, classification,
+  prompts, context windows, token budgets, caching, grounding, hallucination evals,
+  model routing, fine-tuning, cost, latency and tracing. For prompt injection and
+  agent security see sota-code-security rules/08 and sota-sandboxing rules/05.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -18,19 +22,8 @@ operations. `sota-code-security` owns prompt-injection and tool authorization,
 `sota-sandboxing` owns execution isolation, `sota-privacy-compliance` owns PII
 policy, and `sota-observability` owns generic telemetry foundations.
 
-## Purpose
-
-One skill, two modes. The `rules/` files define the baseline for
-engineering LLM-powered software that is **measured, grounded, bounded, and
-observable**. In **BUILD** mode you write LLM features that conform to the
-rules by default. In **AUDIT** mode you hunt for violations and report them as
-severity-rated findings. The rules are the single source of truth for both.
-
-Framing: an LLM call is a non-deterministic, expensive, latency-heavy RPC to a
-dependency that changes underneath you. Everything here follows from that —
-you don't ship logic you can't measure (evals), you don't trust output you
-didn't validate (structured output, grounding), you don't run loops you can't
-stop (budgets), and you don't deploy what you can't trace (observability).
+Treat model calls as variable, expensive RPCs. Require evals, validated grounded output,
+bounded loops and traces; report rule violations by severity.
 
 **Scope boundary:** this skill owns build quality. Prompt injection, the
 lethal trifecta, tool-call authorization, and model-output-as-untrusted-data
@@ -71,7 +64,8 @@ version-agnostically: model IDs and parameters in config, never inline.
 
 ## AUDIT mode — hunting quality violations
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 Process:
 
@@ -125,44 +119,32 @@ systemic themes — "no evals anywhere" is one systemic finding, not twenty).
 
 ## Rules index
 
-| File | Topics | Read this when... |
+| File | Read this when... | Topics |
 |---|---|---|
-| [rules/01-evals.md](rules/01-evals.md) | Eval-first development, golden sets, assertion/rubric/pairwise evals, LLM-as-judge + judge validation, offline vs online, CI regression gates, production sampling into eval sets, error analysis, metric pitfalls (judge bias, contamination, **an arm blind to the treatment — its `+0.00` is structural, not a result**, and **a saturated measure — both arms at the ceiling is a fact about the instrument, never about the system**, and **two runs compared case by case, transitions counted each way, never a difference of totals**) | ...building ANY LLM feature (start here), changing a prompt/model, reviewing whether quality claims are real, setting up CI for an LLM repo |
-| [rules/02-prompt-context-engineering.md](rules/02-prompt-context-engineering.md) | System prompt structure, instruction placement, self-contained prompts (inline schemas vs. out-of-context references that degrade to fabrication), few-shot selection, context budget management, caching-aware prefix design, prompt versioning/testing, injection-safe template interpolation, structured output (schema/tool-based) + validation/repair, **whole-document rejection as a recall control (salvage the valid remainder and record the drop) and the constant column that means the reader names a key the model never emits**, prompt rot | ...writing or editing prompts/templates, extraction or classification features, diagnosing cost spikes or cache misses, anything that parses model output |
-| [rules/03-rag-retrieval.md](rules/03-rag-retrieval.md) | RAG vs long context vs fine-tuning, chunking strategies, embedding selection & versioning, hybrid retrieval (dense+lexical+rerank), query transformation, retrieval evals (recall@k, golden retrieval sets), grounding & citation, freshness/invalidation, index integrity (write-once security metadata, outlier quarantine, expiry filters), poisoning-resistant result shaping, agentic retrieval | ...building search/Q&A over documents, choosing a vector DB/embedding model, "the answers are wrong/stale", evaluating an existing RAG pipeline |
-| [rules/04-agents-tools.md](rules/04-agents-tools.md) | Workflow vs agent decision, tool design (descriptions, scope, idempotency, model-actionable errors), context management across turns (compaction, memory), MCP integration & spec status, multi-agent costs, human-in-the-loop gates, stopping conditions & budgets | ...anything with tool calls or loops, designing tool schemas, MCP servers/clients, multi-agent proposals, runaway-cost or stuck-agent debugging |
-| [rules/05-production-engineering.md](rules/05-production-engineering.md) | Model selection & routing, capability tiers, fallbacks, provider abstraction caution, latency (streaming, parallel calls, caching), cost engineering (budgets, batch APIs, right-sizing), 429/529 + jittered backoff, LLM observability (trace every call), graceful degradation and an inference kill switch, versioning & rollout (shadow, A/B, pinning vs auto-upgrade), generated-media provenance (C2PA) and likeness consent | ...shipping to production, picking models, cost/latency complaints, retry/fallback design, rollout of a new model or prompt, building dashboards |
-| [rules/06-data-lifecycle.md](rules/06-data-lifecycle.md) | Fine-tune vs prompt vs RAG decision, dataset curation hygiene, training-side safety (content filtering, reward hacking, feedback poisoning, label logs), feedback loops (thumbs → eval sets), embedding/index migration, PII in prompts/logs, provider data-retention settings | ...someone proposes fine-tuning, designing feedback capture, migrating embedding models, setting up logging/retention for an LLM app |
-| [rules/07-code-generation-evals.md](rules/07-code-generation-evals.md) | Scoring generated code: the harness as a target (candidate code attacks the grader — a nine-line `conftest.py`), unbiased pass@k from n ≥ k samples, visible vs held-out suites and suite validation, oracles and bounded equivalence checks, reward hacking of the grader as a hard zero, correct-and-unexploitable security scoring, dependency and API resolution before the run, deterministic constraint checks over judges, mergeability and harness effects in agentic runs, contamination controls, paired intervals and no weighted composite | ...building or auditing a harness that scores code from a model or agent, comparing models/prompts/scaffolds on coding tasks, reading a coding-benchmark claim |
+| [rules/01](rules/01-evals.md) | Start every feature, model/prompt change or quality review here | Golden sets, assertions/rubrics/pairwise, judge validation and bias, offline/online, CI, production sampling, errors and contamination. Reject blind or saturated metrics; compare paired cases and count transitions both ways, never just totals. |
+| [rules/02](rules/02-prompt-context-engineering.md) | Prompts, extraction, classification, parsing and cache misses | Instruction placement, inline schemas, few-shot selection, budgets, cache prefixes, safe interpolation, versioning, rot, structured output validation/repair. Salvage valid records and log drops; check constant columns for key mismatch. |
+| [rules/03](rules/03-rag-retrieval.md) | Document Q&A, vector DBs and wrong/stale answers | RAG vs long context vs tuning, chunks, embedding versions, hybrid search/rerank, query rewriting, recall@k, citations, invalidation, immutable security metadata, outlier quarantine, expiry, poisoning resistance and agentic retrieval. |
+| [rules/04](rules/04-agents-tools.md) | Tool calls, loops, MCP or multiple agents | Workflow choice, tool descriptions/schemas, scope, idempotency, actionable errors, compaction, memory, MCP spec status, multi-agent costs, human gates, budgets and stopping conditions. |
+| [rules/05](rules/05-production-engineering.md) | Production choices, dashboards, cost/latency and rollout | Routing, tiers, provider abstractions, fallback, streaming, parallelism, caching, batch APIs, budgets, 429/529 backoff, tracing, degradation, kill switch, pinning, shadow/A/B releases, C2PA and likeness consent. |
+| [rules/06](rules/06-data-lifecycle.md) | Tuning, feedback, embedding migrations and retention | Prompt/RAG alternatives, curation, filtering, reward hacking, poisoned feedback, label logs, feedback-to-evals, index migration, PII in prompts/logs and provider retention. |
+| [rules/07](rules/07-code-generation-evals.md) | Generated-code harnesses and benchmark comparisons | Protect graders, score manipulation zero, unbiased pass@k (n ≥ k), held-out vs visible suite validation, oracles, bounded equivalence, correctness plus security, dependency/API resolution, deterministic checks before judges, mergeability, harness effects, contamination and paired intervals; no weighted composite. |
 
 ## Top-10 non-negotiables
 
 Violations are findings regardless of context; in BUILD mode they are never
 acceptable shortcuts:
 
-1. **No LLM feature ships without an eval.** Minimum: a versioned golden set
-   with graded criteria, runnable by one command, gating CI. ([rules/01](rules/01-evals.md))
-2. **Every prompt/model/parameter change runs the evals before merge.**
-   "It looked better on three examples" is not evidence. ([rules/01](rules/01-evals.md))
-3. **LLM-as-judge is itself validated** against human labels (agreement
-   measured, bias checked) before its scores are trusted. ([rules/01](rules/01-evals.md))
-4. **Machine-consumed output is schema-constrained** (structured output API /
-   tool call), validated, with a bounded repair-or-reject path — never
-   regex/parse-and-pray on free text. ([rules/02](rules/02-prompt-context-engineering.md))
-5. **User/retrieved content is data, not instructions**: typed template slots,
-   delimited and labeled as untrusted; never f-string-concatenated into the
-   instruction stream. ([rules/02](rules/02-prompt-context-engineering.md) + [sota-code-security rules/08](../sota-code-security/rules/08-llm-ai-security.md))
-6. **Every agent loop has explicit stopping conditions**: max iterations, max
-   tokens/cost, wall-clock timeout — and human gates on consequential
-   actions. ([rules/04](rules/04-agents-tools.md))
-7. **RAG answers are grounded or refused**: retrieval quality measured
-   (golden retrieval set, recall@k), answers cite sources, and "not in the
-   corpus" is an honored outcome. ([rules/03](rules/03-rag-retrieval.md))
-8. **Every model call is traced**: prompt/completion (with redaction), token
-   counts, latency, model ID, cache hits, cost — linked to eval/run IDs.
-   ([rules/05](rules/05-production-engineering.md))
-9. **Production model versions are pinned and rolled out deliberately**
-   (shadow or A/B with eval gates) — never silent auto-upgrade. ([rules/05](rules/05-production-engineering.md))
-10. **429/529/timeout handling is explicit**: jittered exponential backoff
-    honoring `retry-after` inside a retry budget, idempotency on retried writes, a degradation
-    path when the provider is down. ([rules/05](rules/05-production-engineering.md))
+1. Gate shipping on one-command CI evals with versioned golden cases and graded criteria.
+2. Run evals before merging any prompt, model or parameter change.
+3. Validate judges against human labels for agreement and bias before trusting scores.
+4. Schema-constrain machine outputs via structured output/tools; validate and bound
+   repair or reject.
+5. Label and delimit untrusted user/retrieved data in typed slots; never interpolate
+   into instructions ([security](../sota-code-security/rules/08-llm-ai-security.md)).
+6. Bound iterations, tokens, cost and time; require human gates on consequential actions.
+7. Measure golden retrieval recall@k. Cite sources or refuse unsupported answers.
+8. Trace every call against eval/run IDs: redacted prompt/completion, tokens, latency,
+   model ID, cache hits and cost.
+9. Pin production versions; gate shadow or A/B rollouts with evals.
+10. For 429/529/timeouts use budgeted jittered exponential backoff respecting
+    retry-after. Require idempotent retried writes and outage fallback.

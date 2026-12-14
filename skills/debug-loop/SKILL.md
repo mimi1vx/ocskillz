@@ -8,12 +8,10 @@ metadata:
 
 # Debug Loop
 
-A disciplined debugging methodology. Pairs naturally with `karpathy-guidelines` (smallest change, verifiable success).
-
-This skill owns the debugging sequence: reproduce, isolate, hypothesize,
-encode the regression, fix, and verify. Use `sota-testing` for test-design
-quality rather than duplicating its strategy here. Read the project's domain
-vocabulary (GLOSSARY.md, AGENTS.md or docs, if present) before exploring.
+Use for unexplained failures, including flakes, environment differences and CI
+or performance regressions. Fix trivial or already diagnosed issues directly.
+Read project vocabulary (GLOSSARY.md, AGENTS.md or docs) before exploring.
+Use `sota-testing` for test design and `karpathy-guidelines` for minimal changes.
 
 ## Redact
 
@@ -23,44 +21,10 @@ variables so the credential stays in the environment, not in what you show.
 Captured artifacts carry auth headers: quote only the lines that carry the signal.
 If the redacted output is not enough to diagnose the bug, say so and ask the user.
 
-## When to Use This Skill
-
-- Bug reports without a clear root cause
-- Intermittent / flaky failures
-- "It works on my machine" situations
-- Regressions discovered in CI
-- Performance regressions
-
-## When NOT to Use This Skill
-
-- Trivial typos or obvious off-by-one errors — just fix them.
-- Bugs the user has already root-caused and only wants you to fix.
-
-## The Loop
-
-```
-┌─────────────────────────────────────────────────┐
-│  1. Reproduce          (red-capable loop)       │
-│  2. Isolate            (smallest failing case)  │
-│  3. Hypothesize        (3-5 ranked, falsifiable)│
-│  4. Failing test       (encode the bug)         │
-│  5. Fix                (smallest change)        │
-│  6. Verify             (test passes; no regress)│
-│  7. Document           (commit message / note)  │
-└─────────────────────────────────────────────────┘
-```
-
-If you skip steps, you'll come back to this bug in 6 months.
-
 ## Step 1 — Reproduce
 
-**Goal:** A feedback loop: one command that goes red on this bug. This step is the
-skill. With a tight pass/fail signal you will find the cause, because bisection,
-hypothesis-testing, and instrumentation all consume it. Without one, no amount of
-reading code saves you. Spend disproportionate effort here.
-
-Start with the exact error message, full stack trace, and version info (language,
-dependencies, OS, environment).
+Invest first in one command that fails on this bug. Collect the exact error,
+full stack trace and language, dependency, OS and environment versions.
 
 ### Ways to build the loop, roughly in this order
 
@@ -77,11 +41,8 @@ dependencies, OS, environment).
 
 ### Tighten the loop
 
-Treat the loop as a product. Once you have one, make it faster (cache setup, skip
-unrelated init, narrow the scope), sharper (assert on the specific symptom, not
-"didn't crash"), and more deterministic (pin time, seed RNG, isolate the filesystem,
-freeze the network). A 2-second deterministic loop is a debugging superpower; a
-30-second flaky one is barely better than none.
+Cache setup, skip unrelated initialization, assert the exact symptom, pin time,
+seed randomness, isolate files and freeze the network.
 
 For a non-deterministic bug, raise the reproduction rate instead of chasing a clean
 repro: loop the trigger 100×, parallelise, add stress, narrow timing windows, inject
@@ -108,44 +69,17 @@ production instrumentation. Do not "fix" what you cannot see fail.
 
 ## Step 2 — Isolate
 
-**Goal:** Smallest possible failing case. Watch the loop go red, and confirm it shows
-the failure the **user** described, not a nearby one (wrong bug = wrong fix), at a
-reproducible rate, with the exact symptom captured so later steps can check the fix
-addresses it.
-
-Then **minimise**: cut inputs, callers, config, data, and steps one at a time,
-re-running the loop after each cut, and keep only what is load-bearing. Done when
-removing any remaining element turns the loop green. The minimal repro shrinks the
-hypothesis space and becomes the regression test in step 4.
-
-- Binary search the test data; comment out branches that don't matter.
-- Use `git bisect` for regressions: find the commit that introduced it.
-
-```bash
-git bisect start
-git bisect bad                  # current commit fails
-git bisect good <known-good-sha> # an old commit that worked
-# git checks out commits one by one; mark each:
-git bisect good   # or git bisect bad
-git bisect reset  # when done
-```
+Confirm the red output matches the user's exact symptom and record its rate.
+Remove inputs, callers, configuration, data and steps one at a time. Rerun after
+each cut until removing anything else turns the loop green. Binary-search data,
+disable irrelevant branches and use `git bisect` for regressions (reset afterward).
 
 ## Step 3 — Hypothesize
 
-**Goal:** 3–5 ranked hypotheses before testing any of them; a single hypothesis
-anchors on the first plausible idea.
-
-Each must be **falsifiable**: state the prediction it makes.
-
-> "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse."
-
-Bad: "Something with the cache." Good: "If the TTL comparison uses `>` instead of `>=`,
-then comparing at exactly the TTL will return a hit once flipped." A hypothesis
-without a prediction is a vibe: sharpen or discard it. If you cannot articulate any
-precisely, you don't understand the bug yet: go back to step 2.
-
-**Show the ranked list to the user before testing.** They often know a recent deploy
-or a ruled-out cause that re-ranks it instantly. Don't block on it if they are away.
+**Show the user 3–5 ranked hypotheses before testing any.** Invite corrections
+without waiting if they are away. For each, predict how changing one variable
+would remove or worsen the symptom. Discard vague guesses; if none remain,
+return to isolation.
 
 ### Instrument
 
@@ -160,22 +94,9 @@ search. For performance regressions, logs are usually wrong: measure a baseline
 
 ## Step 4 — Failing Test
 
-**Goal:** A test that fails *because of the bug*, not for any other reason.
-
-This is the most-skipped, most-valuable step. Write it before the fix, at a **correct
-seam**: one where the test exercises the real bug pattern as it occurs at the call
-site. A seam that is too shallow (a single-caller test for a multi-caller bug) gives
-false confidence. If no correct seam exists, **that is itself a finding**: the
-architecture prevents the bug from being locked down. Note it and flag it.
-
-```python
-def test_cache_entry_lives_until_exact_ttl():
-    """Regression test for issue #123: entry expired one tick early."""
-    cache = Cache(ttl_seconds=10)
-    cache.set("k", "v")
-    with freeze_time("2026-01-01 00:00:10"):  # exactly at TTL
-        assert cache.get("k") == "v"  # currently fails
-```
+Before fixing, turn the minimal repro into a regression test that fails only
+because of this bug. Exercise the real call pattern (e.g. multiple callers for a
+multi-caller failure). Flag a missing test seam as an architectural limitation.
 
 Watch it fail. If you forced the red by mutating code or a fixture, diff against a
 pristine copy to prove the mutation landed before you trust it.
@@ -187,11 +108,8 @@ If you can't write this test, you can't verify your fix. Either:
 
 ## Step 5 — Fix
 
-**Goal:** Smallest change that makes the failing test pass.
-
-- One change at a time.
-- Don't bundle "improvements".
-- If the fix is large, the hypothesis was probably wrong — revisit.
+Make one minimal change at a time. Never silence the error or bundle refactors.
+Revisit the hypothesis if the fix grows large.
 
 ## Step 6 — Verify
 
@@ -208,17 +126,10 @@ If anything is red, **revert and rethink**. Don't pile on more changes.
 
 ## When a Hypothesis Fails
 
-Returning to step 2 or 3 is normal. Going round in circles is not.
-
-- **Never rerun an unchanged attempt.** Every new cycle must change something:
-  the hypothesis, input, code, environment, or diagnostic. Say why that change
-  could give a different result.
-- **Keep a short attempt log**: hypothesis → action → result. It stops you
-  retrying dead ends and becomes the handoff if you have to stop.
-- **Choose the next step for what it tells you.** Prefer the experiment that
-  separates two remaining explanations (a bisect step, a log line, a smaller
-  input) over the one that is merely the next thing to try.
-- **A hard bug is not a blocker.** Exhaust reasonable options first.
+Log hypothesis → action → result. Return to isolation or hypothesis testing;
+change the hypothesis, input, code, environment or probe each time and explain
+why. Prefer experiments that separate remaining explanations. Exhaust reasonable
+options before stopping.
 
 Stop and hand back to the user when a missing input, credential, environment,
 or decision is needed; when the remaining options would grow the fix beyond the
@@ -231,52 +142,11 @@ separate work instead of folding it into this fix.
 
 ## Step 7 — Document
 
-**Goal:** Future-you (or the next dev) can understand what happened.
+Keep the regression test. Note recurring defect classes at the fix site.
+For commit messages use `git-commit` and include the symptom, confirmed
+hypothesis, root cause and fix.
 
-- Commit message includes: symptom, root cause, fix, and the hypothesis that turned out correct.
-- If the bug exposed a class of issue, note it in code comments at the fix site.
-- If the bug should never recur, the test you wrote in step 4 is the guarantee — keep it.
+## Handoff
 
-Use the `git-commit` skill for the commit message.
-
-## Anti-Patterns
-
-| Don't | Why |
-|-------|-----|
-| Add `try/except` to silence the error | Hides the bug, doesn't fix it |
-| "It seems to work now" without a test | You'll be back here in a month |
-| Big refactor as part of the fix | Untestable; reviewers can't tell what fixed the bug |
-| Changing multiple variables to see what helps | Loses the signal; you won't know the real cause |
-| Skipping reproduction because "it's obvious" | Often it isn't, and you fix the wrong thing |
-| Rerunning the same attempt hoping it passes | Produces no new evidence; flaky passes hide the bug |
-
-## Output Template (for handoff)
-
-```
-## Bug
-<one-line symptom>
-
-## Status
-<passed | failed | blocked | not run | partial>
-
-## Root cause
-<one-paragraph explanation>
-
-## Reproduction
-<the red-capable command, redacted; minimised scenario>
-
-## Fix
-<file:line> — <what changed and why>
-
-## Test
-<file:line> — <name of new test>
-
-## Verified
-- [ ] New test passes
-- [ ] Full suite passes
-- [ ] Original repro no longer fails
-- [ ] Debug instrumentation and throwaway prototypes removed
-
-## Attempts (if not passed)
-<hypothesis → action → result, one line each; what remains untested>
-```
+Only when handing off a completed or blocked investigation, use
+[HANDOFF.md](HANDOFF.md) with redacted evidence and the attempt log.

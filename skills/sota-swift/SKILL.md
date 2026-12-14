@@ -1,6 +1,11 @@
 ---
 name: sota-swift
-description: State-of-the-art Swift engineering rules (Swift 6 language mode) for writing or auditing Swift on ANY target — server-side services (Vapor, Hummingbird, SwiftNIO), CLIs, libraries, packages and apps. Covers optionals and error handling, value types and API design, Swift 6 data-race safety (Sendable, actors, isolation, cancellation), ARC and retain cycles, unsafe pointers and strict memory safety, security (CryptoKit/swift-crypto, Codable and NSKeyedUnarchiver, SQLKit raw SQL, Process, path traversal, NIOSSL/AsyncHTTPClient TLS), server hardening (auth middleware, cookie defaults, release builds), performance, and SwiftPM supply chain (Package.resolved, plugins and macros, SBOM). Trigger keywords - Swift, SwiftPM, Package.swift, Package.resolved, Vapor, Hummingbird, SwiftNIO, async/await, actor, Sendable, @MainActor, Task, Codable, ARC, weak self, Unsafe pointer, Swift Testing, XCTest, SwiftLint, swift-format, server-side Swift. Use for BOTH building and auditing Swift code.
+description: >-
+  Write or review Swift 6 on any target: apps, CLIs, server-side Vapor, Hummingbird
+  and SwiftNIO. Covers SwiftPM, Package.swift, Package.resolved, optionals, value
+  types, protocols, errors, async/await, actors, Sendable, ARC, pointers, FFI,
+  CryptoKit, Codable, SQLKit, Process, TLS, HTTP, dependencies, profiling, Swift
+  Testing, XCTest, SwiftLint and swift-format.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -18,21 +23,14 @@ migration. This skill owns Swift semantics, idioms, and toolchain mechanics.
 `sota-testing` owns test strategy, `sota-async-concurrency` owns cross-language
 concurrency design, and `sota-code-security` owns application security policy.
 
-## Purpose
+Use Swift 6 mode for compile-time race safety on all platforms. Route lifecycle, store
+review, Keychain, push and sync to mobile guidance, flags/output/exit codes to CLI UX,
+containers to [sota-sandboxing](../sota-sandboxing/SKILL.md) and telemetry to
+[sota-observability](../sota-observability/SKILL.md).
 
-Expert-level rules for producing and auditing production Swift, on any target. Swift is a
-language first and an Apple-platform toolkit second: a Vapor service on Linux, a CLI and an
-iOS app share every rule here. **Platform concerns route elsewhere**: app lifecycle, store
-review, Keychain, push and offline sync → mobile-platform guidance; containers → [`sota-sandboxing`](../sota-sandboxing/SKILL.md); a command-line tool's flags, output and exit codes → CLI UX guidance;
-telemetry → [`sota-observability`](../sota-observability/SKILL.md).
-
-**Version floor.** swift.org publishes **no end-of-life or support-window policy** for older
-Swift releases (searched the swift.org site source, 2026-10-07); the nearest written bar is the
-Swift Server Workgroup's graduation criteria — *"Support new GA versions of Swift within 30d"*
-and a *"documented support strategy for at least one previous major version"*. So pin the
-toolchain you build with, verify the latest release at swift.org, and treat the **language
-mode** as the load-bearing line: Swift 6 mode makes data-race safety a compile error.
-Feature notes below name the release that introduced each feature.
+Pin the toolchain and verify releases at swift.org. As of 2026-10-07 Swift published no
+EOL window; the Server Workgroup graduation criteria call for new GA support within 30
+days and a documented strategy for at least one prior major.
 
 ## BUILD mode
 
@@ -49,7 +47,8 @@ Feature notes below name the release that introduced each feature.
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 1. Recon: `Package.swift` (tools version, language modes, `unsafeFlags`, plugins, macros,
    binary targets), `Package.resolved`, CI config, the server framework in use.
@@ -77,15 +76,15 @@ finding with verbatim evidence (the offending lines), impact, and the concrete f
 
 | File | Read this when… |
 |---|---|
-| [rules/01-idioms-and-errors.md](rules/01-idioms-and-errors.md) | Writing any Swift: value types vs classes, enums, optionals and force-unwraps, `throws`/typed throws/`try?`, integer overflow and money, dates and clocks |
-| [rules/02-api-design.md](rules/02-api-design.md) | Designing a module or package API: protocols vs generics (`some`/`any`), access control (`public`/`package`), library evolution and `@frozen`, deprecation, SemVer |
-| [rules/03-concurrency.md](rules/03-concurrency.md) | Any `async`, actor, `Task`, `Sendable` or shared mutable state: Swift 6 mode, isolation escape hatches, reentrancy, structured concurrency, cancellation and timeouts, streams and backpressure |
-| [rules/04-memory-and-unsafe.md](rules/04-memory-and-unsafe.md) | Retain cycles, `weak`/`unowned`, resource ownership (`defer`, `~Copyable`), unsafe pointers, C interop, strict memory safety |
-| [rules/05-security.md](rules/05-security.md) | Input, files, processes, SQL, HTTP, crypto, decoding, regex, logs, secrets — the language-level security surface |
-| [rules/06-server-side.md](rules/06-server-side.md) | Vapor/Hummingbird/SwiftNIO services: auth middleware order, cookie and session defaults, release vs debug, body limits, error responses, Linux Foundation |
-| [rules/07-performance.md](rules/07-performance.md) | Profiling first, allocations, ARC traffic, existentials, copy-on-write, benchmarks in CI |
-| [rules/08-tooling-ci-testing.md](rules/08-tooling-ci-testing.md) | Toolchain pinning, warnings-as-errors, SwiftLint/swift-format and every suppression, Swift Testing/XCTest, sanitizers, flaky tests |
-| [rules/09-supply-chain.md](rules/09-supply-chain.md) | `Package.resolved`, version requirements, registries and package identity, plugins and macros (build-time code), binary targets, SBOM, vulnerability scanning, adopting a package |
+| [rules/01](rules/01-idioms-and-errors.md) | Writing any Swift: value types vs classes, enums, optionals and force-unwraps, `throws`/typed throws/`try?`, integer overflow and money, dates and clocks |
+| [rules/02](rules/02-api-design.md) | Designing a module or package API: protocols vs generics (`some`/`any`), access control (`public`/`package`), library evolution and `@frozen`, deprecation, SemVer |
+| [rules/03](rules/03-concurrency.md) | Any `async`, actor, `Task`, `Sendable` or shared mutable state: Swift 6 mode, isolation escape hatches, reentrancy, structured concurrency, cancellation and timeouts, streams and backpressure |
+| [rules/04](rules/04-memory-and-unsafe.md) | Retain cycles, `weak`/`unowned`, resource ownership (`defer`, `~Copyable`), unsafe pointers, C interop, strict memory safety |
+| [rules/05](rules/05-security.md) | Input, files, processes, SQL, HTTP, crypto, decoding, regex, logs, secrets — the language-level security surface |
+| [rules/06](rules/06-server-side.md) | Vapor/Hummingbird/SwiftNIO services: auth middleware order, cookie and session defaults, release vs debug, body limits, error responses, Linux Foundation |
+| [rules/07](rules/07-performance.md) | Profiling first, allocations, ARC traffic, existentials, copy-on-write, benchmarks in CI |
+| [rules/08](rules/08-tooling-ci-testing.md) | Toolchain pinning, warnings-as-errors, SwiftLint/swift-format and every suppression, Swift Testing/XCTest, sanitizers, flaky tests |
+| [rules/09](rules/09-supply-chain.md) | `Package.resolved`, version requirements, registries and package identity, plugins and macros (build-time code), binary targets, SBOM, vulnerability scanning, adopting a package |
 
 ## Top 10 non-negotiables
 

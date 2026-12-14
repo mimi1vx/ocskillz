@@ -1,17 +1,10 @@
 ---
 name: sota-typescript
 description: >-
-  State-of-the-art TypeScript and JavaScript engineering (2026) for writing
-  and auditing TS/JS code. Covers runtime and toolchain selection (Bun, Node,
-  Deno), package and tsconfig setup, Biome and type-check gates, monorepo
-  workspaces, strict typing and boundary validation, ESM/CJS and language
-  pitfalls, promises and cancellation, npm supply-chain and injection
-  hardening, measured performance work, and runner mechanics for bun test and
-  vitest. Use for TypeScript or JavaScript source, package.json, tsconfig,
-  biome/eslint config, bunfig, lockfiles, monorepos, reviews, modernization,
-  debugging, or security audits. Triggers: TypeScript, JavaScript, .ts, .tsx,
-  .js, .mjs, Bun, Node.js, Deno, npm, pnpm, yarn, package.json, tsconfig,
-  tsc, Biome, ESLint, Prettier, ESM, CJS, vitest, bun test, workspaces.
+  Write, package, modernize, debug or audit TypeScript and JavaScript (.ts, .tsx, .js,
+  .mjs). Covers Bun, Node.js, Deno, npm, pnpm, Yarn, package.json, tsconfig, bunfig,
+  lockfiles, workspaces, Biome, ESLint, Prettier, tsc, strict types, validation,
+  ESM/CJS, promises, cancellation, supply chain, performance, bun test and Vitest.
 license: MIT
 metadata:
   source: local synthesis from TypeScript, Bun, Node.js, and Biome documentation
@@ -44,62 +37,31 @@ suite health. `sota-code-security` owns cross-language security architecture.
 `deep-performance-audit` owns baseline/profile/equivalence methodology.
 `debug-loop` owns debugging sequence.
 
-## Purpose
-
-This skill serves two modes:
-
-- **BUILD**: write or modify production TypeScript/JavaScript to this standard.
-- **AUDIT**: inspect existing TS/JS and report prioritized, evidenced findings.
-
-Read this file fully, then load only the relevant files under `rules/`. Every
-rule file ends with an audit checklist. Those commands produce leads; read the
-code and trace data flow before reporting a finding.
-
-## Quick start (new project)
-
-```bash
-bun init                                  # scaffolds package.json + tsconfig
-bun add -d @biomejs/biome typescript @types/bun
-bunx biome init
-
-bun run src/index.ts                      # execute TS directly, no build step
-bunx tsc --noEmit                         # type gate
-bunx biome check --write .                # lint + format + import sort
-bun test                                  # built-in runner
-```
-
-Details, and the equivalents for established Node/pnpm projects, are in
-[rules/01](rules/01-tooling-project-setup.md).
+Read this entry fully, then only relevant rules. Verify checklist hits in code and trace
+data flow before reporting.
 
 ## BUILD mode
 
-1. **Establish the compatibility contract.** Inspect the runtime and its
-   version, `package.json` `type`/`engines`/`exports`, `moduleResolution`, and
-   the lockfile. Write only syntax and APIs the declared floor supports. Match
-   the project's module format; do not introduce a second one.
-2. **Make types load-bearing.** `strict` plus `noUncheckedIndexedAccess` are
-   the floor. Model domain values as distinct types, not `string`. `any` is a
-   boundary escape hatch that must be narrowed from `unknown` immediately, and
-   a type assertion is never validation.
-3. **Parse untrusted input at the boundary.** Network, filesystem, env, CLI,
-   and IPC payloads are `unknown` until a schema validator produces a typed
-   value. Inferred types from a validator beat hand-written interfaces that
-   silently drift.
-4. **Own every promise.** No floating promises, no unhandled rejections, a
-   timeout and an `AbortSignal` path on every external await, and cancellation
-   propagated rather than ignored. Reject with `Error`, and preserve `cause`.
-5. **Keep risky behavior explicit.** No `eval`/`new Function` on runtime data,
-   no unvalidated path joins, no user-controlled URLs fetched without an
-   allowlist, no untrusted key merge into an object literal, no secrets in
-   client bundles.
-6. **Test behavior.** Use the project's existing runner; add tests for error
-   paths, boundary parsing, and cancellation. Load `sota-testing` when writing
-   non-trivial logic — this skill only owns the runner mechanics
-   ([rules/07](rules/07-frameworks-testing.md)).
-7. **Verify with the project's gates.** At minimum type-check, lint/format, and
-   run affected tests before claiming done. New-project defaults are
-   `biome check .`, `tsc --noEmit`, and `bun test`. Bundlers do not type-check;
-   the type gate is always a separate command.
+1. Check runtime, `type/engines/exports`, `moduleResolution` and lockfile. Match the
+   floor and module format. For scaffolding see
+   [rules/01](rules/01-tooling-project-setup.md). Commit the lock; install frozen in CI.
+   Justify dependencies against platform APIs and review install scripts. Extend one
+   canonical `tsconfig` and lint base with package deltas only.
+2. Require `strict` and `noUncheckedIndexedAccess`. Use distinct domain types. Allow
+   `any` only at unavoidable boundaries; narrow immediately from `unknown`. Schema-parse
+   network, filesystem, env, CLI and IPC data; prefer inferred types. Assertions never
+   validate.
+3. Own every promise. Propagate cancellation; every external await needs a timeout and
+   `AbortSignal` path. Reject with `Error`, preserve `cause`; no empty catches or
+   swallowed rejections.
+4. No runtime `eval`/`new Function`, untrusted key merges or client secrets. Use argv
+   arrays, resolve paths and verify containment, and allowlist outbound URLs.
+5. Load `sota-testing` for logic; use the existing runner for behavior, errors, boundary
+   parsing and cancellation. Apply production lint and review to tests, without blanket
+   `any` exemptions.
+6. Run configured type, lint/format and affected test gates. Defaults: `biome check .`,
+   `tsc --noEmit` (separate CI gate even with bundlers), `bun test`. Profile before
+   optimizing; benchmark representative work before and after to support claims.
 
 ## AUDIT mode
 
@@ -153,41 +115,15 @@ explicitly clean areas, and anything not reviewed.
 
 | File | Read this when... |
 |---|---|
-| [rules/01-tooling-project-setup.md](rules/01-tooling-project-setup.md) | Choosing a runtime or package manager; editing package.json, tsconfig, biome/eslint config, bunfig.toml, lockfiles, workspaces, project references, build or publish setup, or CI gates |
-| [rules/02-types-and-correctness.md](rules/02-types-and-correctness.md) | Designing types and public APIs; strict-flag decisions, `unknown` narrowing, discriminated unions, branded types, generics, `satisfies`, declaration files, or schema validation at trust boundaries |
-| [rules/03-idioms-and-pitfalls.md](rules/03-idioms-and-pitfalls.md) | Writing general TS/JS; ESM/CJS interop, module resolution, equality and coercion, dates and numbers, collections, immutability, error design, or platform APIs versus dependencies |
-| [rules/04-async-and-concurrency.md](rules/04-async-and-concurrency.md) | Anything with `async`; promise combinators, floating promises, cancellation and `AbortSignal`, timeouts, streams and backpressure, workers, event-loop blocking, or graceful shutdown |
-| [rules/05-security-supply-chain.md](rules/05-security-supply-chain.md) | Handling untrusted input, URLs, paths, subprocesses, templates, or deserialization; secrets, prototype pollution, npm dependency and lockfile hygiene, install scripts, or provenance |
-| [rules/06-performance.md](rules/06-performance.md) | Investigating latency, throughput, memory, bundle size, startup, or serial awaits; benchmarking, profiling, or validating a performance claim |
-| [rules/07-frameworks-testing.md](rules/07-frameworks-testing.md) | Writing or running tests and framework code: bun test / vitest mechanics, mocking and fake timers, coverage configuration, type-level tests, e2e wiring, and framework-specific traps. **Test strategy — suite shape, TDD, doubles, test data, flake policy — lives in `sota-testing`; load it for any build that writes logic. This file owns TypeScript runner mechanics only.** |
+| [rules/01](rules/01-tooling-project-setup.md) | Choosing a runtime or package manager; editing package.json, tsconfig, biome/eslint config, bunfig.toml, lockfiles, workspaces, project references, build or publish setup, or CI gates |
+| [rules/02](rules/02-types-and-correctness.md) | Designing types and public APIs; strict-flag decisions, `unknown` narrowing, discriminated unions, branded types, generics, `satisfies`, declaration files, or schema validation at trust boundaries |
+| [rules/03](rules/03-idioms-and-pitfalls.md) | Writing general TS/JS; ESM/CJS interop, module resolution, equality and coercion, dates and numbers, collections, immutability, error design, or platform APIs versus dependencies |
+| [rules/04](rules/04-async-and-concurrency.md) | Anything with `async`; promise combinators, floating promises, cancellation and `AbortSignal`, timeouts, streams and backpressure, workers, event-loop blocking, or graceful shutdown |
+| [rules/05](rules/05-security-supply-chain.md) | Handling untrusted input, URLs, paths, subprocesses, templates, or deserialization; secrets, prototype pollution, npm dependency and lockfile hygiene, install scripts, or provenance |
+| [rules/06](rules/06-performance.md) | Investigating latency, throughput, memory, bundle size, startup, or serial awaits; benchmarking, profiling, or validating a performance claim |
+| [rules/07](rules/07-frameworks-testing.md) | Writing or running tests and framework code: bun test / vitest mechanics, mocking and fake timers, coverage configuration, type-level tests, e2e wiring, and framework-specific traps. **Test strategy — suite shape, TDD, doubles, test data, flake policy — lives in `sota-testing`; load it for any build that writes logic. This file owns TypeScript runner mechanics only.** |
 
-## Top-10 non-negotiables
 
-1. **`strict: true` plus `noUncheckedIndexedAccess`.** `any` appears only at an
-   unavoidable boundary and is narrowed from `unknown` immediately; a type
-   assertion is not validation. (rules/02)
-2. **Untrusted input is parsed into a typed value at the boundary.** Network,
-   env, filesystem, CLI, and IPC data are `unknown` until a schema validates
-   them. (rules/02, 05)
-3. **No floating promises.** Every external await has a timeout and an
-   `AbortSignal` path; cancellation propagates instead of being dropped.
-   (rules/04)
-4. **Reject with `Error` and preserve `cause`.** No empty `catch`, no
-   stringly-typed failures, no swallowed rejection. (rules/03, 04)
-5. **The lockfile is committed and installed frozen in CI.** New dependencies
-   are justified against a platform API; install scripts are reviewed.
-   (rules/01, 05)
-6. **Type-checking is its own CI gate.** Bundlers and dev servers strip types
-   without checking them; `tsc --noEmit` must run separately. (rules/01)
-7. **One canonical tsconfig base; packages `extends` it and declare only their
-   delta.** The same rule applies to lint config. (rules/01)
-8. **Never build a shell string, a filesystem path, or an outbound URL from
-   untrusted data.** Use argument arrays, resolve-then-verify containment, and
-   allowlists. (rules/05)
-9. **Test code is production code** — same lint rules, same review bar, no
-   blanket `any` amnesty in test overrides. (rules/07)
-10. **No performance claim without a benchmark and no optimization without a
-    profile;** measure before and after on representative work. (rules/06)
 
 ## Primary references
 

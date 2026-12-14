@@ -1,6 +1,10 @@
 ---
 name: apple-container
-description: "Use when working with Apple's `container` CLI on macOS (container run/build/exec/image/system/builder/volume/network, Containerfile or Dockerfile builds on Apple silicon) and whenever container work must be pinned to arm64/aarch64. Covers forcing linux/arm64 everywhere, catching silent amd64 fallback, disabling Rosetta, and verifying image architecture. Trigger keywords: apple container, container run, container build, container system start, CONTAINER_DEFAULT_PLATFORM, macOS container, Apple silicon container, arm64, aarch64, arm64/v8, Rosetta, multi-arch image, platform mismatch. Do not use for Docker Desktop, colima, podman, or Kubernetes."
+description: >-
+  Use Apple's container CLI on macOS for builds, images, lifecycle, networks, volumes
+  and builders, or pin Containerfile/Dockerfile work to linux/arm64 (aarch64) on Apple
+  silicon. Check CONTAINER_DEFAULT_PLATFORM, Rosetta, amd64 fallback and multi-arch
+  mismatches. Excludes Docker Desktop, Colima, Podman and Kubernetes.
 license: MIT
 ---
 
@@ -145,92 +149,24 @@ is far better than shipping a silently emulated image.
 
 ## Command reference
 
-Real subcommands as of CLI 1.6.1. Both `container <group> <sub> --help` and
-`container help <group> <sub>` work.
+For CLI 1.6.1 use `container <group> <sub> --help` or `container help <group> <sub>`.
+Start services with `container system start`. DNS creation/deletion needs sudo;
+custom networks require macOS 26+. For registry login use `--password-stdin`.
 
-### Lifecycle
-
-```sh
-container system start        # start services; required before anything else
-container system status
-container system stop
-container system version
-container system df           # disk usage
-container system property ls  # effective config (config.toml + defaults)
-container system logs [-f] [--last 10m]
-container system dns create|delete|ls <domain>   # create/delete need sudo
-container system kernel set --recommended
-```
-
-### Containers
-
-```sh
-container run [opts] <image> [args]
-container create / start / stop / kill / delete / prune
-container exec -it <id> <cmd>
-container ls [-a] [-q] [--format json|table|yaml|toml]
-container logs [-f] [-n N] [--boot] <id>
-container inspect <id>
-container stats [--no-stream] [--format json]
-container cp <src> <id>:<dst>       # alias of `container copy`
-container commit <id> <image:tag>   # snapshot a container into an image
-container export [-o file.tar] <id>
-container clean <id>                # reclaim free space in a running container
-```
-
-Useful `run` flags: `--rm`, `-d`, `-i`, `-t`, `-e KEY=VAL`, `--env-file`,
-`-v <host>:<guest>`, `--mount type=,source=,target=,readonly`, `-p <h>:<c>`,
-`-w <dir>`, `-u <user>`, `-c <cpus>`, `-m <mem>`, `--name`, `--network`,
-`--entrypoint`, `--init`, `--read-only`, `--tmpfs`, `--shm-size`, `--ssh`,
-`--cap-add` / `--cap-drop`, `--ulimit`, `--dns`.
-
-### Images
+`build` checks Dockerfile before Containerfile unless you specify `-f`:
 
 ```sh
 container build --platform linux/arm64 -f Containerfile -t app:local .
-container image ls / inspect / delete / prune
-container image pull  --platform linux/arm64 <ref>
-container image push  --platform linux/arm64 <ref>
-container image tag <src> <dst>
-container image save --platform linux/arm64 -o app.tar <ref>
-container image load -i app.tar
-container registry login [-u <user> --password-stdin] <host>
-container registry logout <host> / ls
+container image save --platform linux/arm64 -o app.tar app:local
 ```
 
-`build` also takes `--build-arg`, `--secret id=<key>[,env=|,src=]`, `--target`,
-`--no-cache`, `--pull`, `--ssh default`, `--output type=oci|tar|local[,dest=]`,
-`-c/--cpus`, `-m/--memory`. Without `-f` it looks for `Dockerfile`, then
-`Containerfile`.
+The builder is itself a container. For hangs or odd post-upgrade failures,
+restart it with `container builder stop && container builder start`.
 
-### Builder, volumes, networks
-
-```sh
-container builder start [-c <cpus>] [-m <mem>] [--dns <ip>]
-container builder status / stop / delete
-
-container volume create [-s <size>] [--opt journal=ordered] <name>
-container volume ls / inspect / delete / prune
-
-container network create [--subnet <cidr>] [--internal] <name>   # macOS 26+
-container network ls / inspect / delete / prune
-```
-
-The builder is a container itself. If builds fail oddly after an upgrade, or
-hang, restart it: `container builder stop && container builder start`.
-
-### Compose, machines, clusters
-
-```sh
-container compose up / down [-v]    # only these two subcommands
-container machine create --name dev --cpus 4 --memory 8G <image>
-container machine run -n dev [-- cmd]   # persistent Linux dev VM, home mounted rw by default
-container machine ls / set / stop / delete
-container cluster create            # EXPERIMENTAL local Kubernetes (kind node image)
-```
-
-`machine create` and `cluster create` honor `--platform` and
-`CONTAINER_DEFAULT_PLATFORM` too; check their images the same way.
+Compose supports only up/down. Machines persist and mount home read-write by
+default. Clusters are experimental local Kubernetes using kind node images.
+Both `machine create` and `cluster create` honor `--platform` and
+`CONTAINER_DEFAULT_PLATFORM`; verify their images too.
 
 ## Resource sizing
 

@@ -1,15 +1,10 @@
 ---
 name: sota-observability
 description: >-
-  State-of-the-art observability and reliability engineering (2026). Use when
-  instrumenting code (structured logging, metrics, distributed tracing with
-  OpenTelemetry, SLOs, alerting, health endpoints) or auditing an existing
-  codebase's observability posture (can on-call answer "why is this request
-  slow?" and "what broke at 3am?"). Not for security detections, SIEM, or
-  threat hunting. Triggers: logging, metrics, tracing,
-  monitoring, alerting, SLO, SLI, error budget, OpenTelemetry, OTel,
-  Prometheus, Grafana, debugging production, incident, on-call, telemetry,
-  instrumentation, health check, runbook, Sentry, crash reporting, profiling.
+  Instrument services, debug production incidents or audit reliability and on-call
+  readiness: structured logging, metrics, distributed traces, OpenTelemetry,
+  Prometheus, Grafana, profiling, error reporting, health checks, SLOs, SLIs, error
+  budgets, alerts and runbooks. Excludes security detections, SIEM and threat hunting.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -22,20 +17,9 @@ Read repository instructions and preserve its telemetry stack. This skill owns
 generic logs, metrics, traces, SLOs, alerts, and operational readiness; domain
 skills own ML-, LLM-, and data-specific signals.
 
-## Purpose
-
-Make every production system answerable. Two questions define success:
-
-1. **"Why is this request slow/failing?"** — answerable for any single request
-   from a trace ID, without adding new instrumentation.
-2. **"What broke at 3am?"** — answerable from symptom-based alerts that page
-   only when users are hurt, each linked to a runbook and a dashboard that
-   narrows cause in minutes.
-
-This skill covers structured logging, metrics, distributed tracing, SLOs and
-alerting, and operational readiness — both how to **build** them correctly and
-how to **audit** them adversarially. Telemetry is a product with users
-(on-call engineers) and costs (storage, cardinality, attention). Treat both.
+A trace ID must explain any slow or failing request without new instrumentation. Page
+only on user impact; link a runbook and dashboard that narrow cause in minutes. Budget
+storage, cardinality and responder attention.
 
 ## BUILD mode
 
@@ -67,7 +51,8 @@ not afterthoughts. Workflow:
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 Assess an existing codebase/deployment. Read [`rules/06`](rules/06-audit-playbook.md) first for the full
 playbook; sample real code paths, do not trust README claims.
@@ -100,33 +85,24 @@ with the shortest path to YES.
 
 | File | Read this when... |
 |------|-------------------|
-| [`rules/01-structured-logging.md`](rules/01-structured-logging.md) | Writing or reviewing log statements, choosing levels, designing wide events/canonical log lines, configuring redaction, sampling, controlling log spend, clock sync and event-vs-receive time, log-level governance, protecting the log store (read auditing, file placement, authenticated transport), or hardening the logging path against flooding and sink failure |
-| [`rules/02-metrics.md`](rules/02-metrics.md) | Adding Prometheus/OTel metrics, choosing counter vs gauge vs histogram, designing labels, computing percentiles, applying RED/USE, linking metrics to traces via exemplars |
-| [`rules/03-tracing.md`](rules/03-tracing.md) | Instrumenting with OpenTelemetry, deciding what gets a span, propagating context across HTTP/queues/jobs, choosing head vs tail sampling, using (or avoiding) baggage |
-| [`rules/04-slos-alerting.md`](rules/04-slos-alerting.md) | Defining SLIs/SLOs, error budgets, writing burn-rate alerts, reviewing alert quality, fighting alert fatigue, deciding page vs ticket |
-| [`rules/05-operational-readiness.md`](rules/05-operational-readiness.md) | Implementing health endpoints, exposing graceful degradation, securing debug endpoints, continuous profiling, Sentry-style error tracking, shutdown and crash telemetry (the last 10 seconds), synthetic monitoring, building dashboards, **edge access logs as a decision-grade signal**, keeping test-written telemetry out of the sink production writes — and the question with no instrument, where a proxy measurement silently answers a different one |
-| [`rules/06-audit-playbook.md`](rules/06-audit-playbook.md) | Auditing a codebase's observability posture end-to-end; common gaps catalog; scoring and reporting |
+| [rules/01](rules/01-structured-logging.md) | Writing or reviewing log statements, choosing levels, designing wide events/canonical log lines, configuring redaction, sampling, controlling log spend, clock sync and event-vs-receive time, log-level governance, protecting the log store (read auditing, file placement, authenticated transport), or hardening the logging path against flooding and sink failure |
+| [rules/02](rules/02-metrics.md) | Adding Prometheus/OTel metrics, choosing counter vs gauge vs histogram, designing labels, computing percentiles, applying RED/USE, linking metrics to traces via exemplars |
+| [rules/03](rules/03-tracing.md) | Instrumenting with OpenTelemetry, deciding what gets a span, propagating context across HTTP/queues/jobs, choosing head vs tail sampling, using (or avoiding) baggage |
+| [rules/04](rules/04-slos-alerting.md) | Defining SLIs/SLOs, error budgets, writing burn-rate alerts, reviewing alert quality, fighting alert fatigue, deciding page vs ticket |
+| [rules/05](rules/05-operational-readiness.md) | Implementing health endpoints, exposing graceful degradation, securing debug endpoints, continuous profiling, Sentry-style error tracking, shutdown and crash telemetry (the last 10 seconds), synthetic monitoring, building dashboards, **edge access logs as a decision-grade signal**, keeping test-written telemetry out of the sink production writes — and the question with no instrument, where a proxy measurement silently answers a different one |
+| [rules/06](rules/06-audit-playbook.md) | Auditing a codebase's observability posture end-to-end; common gaps catalog; scoring and reporting |
 
 ## Top 10 non-negotiables
 
-1. **Every log line carries a trace/correlation ID.** A log you cannot join
-   to a request is gossip, not evidence.
-2. **ERROR means a human must act.** If nobody should be woken or ticketed,
-   it is WARN or below. Level discipline is alert discipline upstream.
-3. **No secrets or PII in telemetry — enforced at the logger/exporter**, not
-   by call-site vigilance. Redaction is infrastructure, not convention.
-4. **One wide event per unit of work** (request/job/message) with outcome,
-   duration, and business context — the canonical log line you grep at 3am.
-5. **Metric labels are bounded.** No user IDs, emails, raw URLs, or free
-   text. Cardinality explosions take down the monitoring you need most.
-6. **Never average percentiles.** Aggregate histograms, then compute
-   quantiles. A dashboard of avg(p99) is fiction.
-7. **OpenTelemetry API in libraries, SDK only at the edge.** W3C
-   `traceparent` propagated across every HTTP hop, queue, and async job.
-8. **Liveness checks process health only; readiness checks dependencies.**
-   Conflating them turns one slow dependency into a cluster-wide restart storm.
-9. **Every page is actionable, symptom-based, and runbook-linked.** Alert on
-   user pain (SLO burn rate, multi-window), not on causes (CPU, pod restarts).
-10. **Telemetry has a budget.** Sample debug logs and traces deliberately
-    (tail-sample to keep errors/slow), review cost monthly, delete signals
-    nobody queries.
+1. Include trace/correlation ID on every log line.
+2. Reserve ERROR for required human action; otherwise WARN or lower.
+3. Exclude secrets and PII at logger/exporter level.
+4. Emit one wide event per request/job/message with outcome, duration and business context.
+5. Bound labels; exclude user IDs, emails, raw URLs and free text.
+6. Aggregate histograms before quantiles; never average percentiles.
+7. OpenTelemetry API in libraries, SDK at edge only. Propagate W3C traceparent across
+   HTTP, queues and async jobs.
+8. Liveness tests process health only; readiness checks dependencies.
+9. Page on user symptoms via multi-window SLO burn, not causes. Require action and runbook link.
+10. Budget telemetry, sample debug logs and traces (tail-retain errors/slow traces),
+    review monthly costs and remove unused signals.

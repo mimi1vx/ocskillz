@@ -1,6 +1,8 @@
 ---
 name: changelog-generator
-description: Creates user-facing changelogs and release notes from git history. Collects commits (and PR titles when available) for a range, groups them into categories, drops internal noise, and rewrites technical commits in plain user language, matching the project's existing CHANGELOG format. Use for "create a changelog", "release notes", "what changed since v1.2", "update CHANGELOG.md".
+description: >-
+  Write user-facing changelogs or release notes from git commits and PRs over a
+  version range. Match the existing CHANGELOG and omit internal noise.
 license: MIT
 ---
 

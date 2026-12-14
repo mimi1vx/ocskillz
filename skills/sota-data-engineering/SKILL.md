@@ -1,19 +1,11 @@
 ---
 name: sota-data-engineering
 description: >-
-  State-of-the-art data engineering rules (2026) for building and auditing
-  data pipelines and analytics infrastructure. Covers architecture and
-  modeling (ELT, lakehouse vs warehouse, dimensional models, medallion
-  layering), pipeline and orchestration discipline (idempotency, incremental
-  loads, backfills, dbt-style transformations), streaming and CDC (Kafka,
-  exactly-once reality, schema evolution, Debezium-style capture), data
-  quality and contracts, columnar storage and table-format performance
-  (Parquet, Iceberg, Delta), and pipeline operations/governance. Use when
-  designing, implementing, reviewing, or auditing batch/streaming pipelines,
-  warehouses, or lakehouses. Trigger keywords: data pipeline, ETL, ELT,
-  Kafka, streaming, data warehouse, dbt, Airflow, orchestration, data
-  quality, lakehouse, Iceberg, Delta, CDC, Parquet, backfill, watermark,
-  Spark, DuckDB, data contract, medallion, dimensional model.
+  Design, implement or audit batch and streaming data pipelines, warehouses and
+  lakehouses: ETL/ELT, dimensional modeling, medallion layers, orchestration,
+  idempotency, backfills, watermarks, CDC, data contracts, quality, lineage,
+  governance and operations. Includes dbt, Airflow, Kafka, Spark, DuckDB, Parquet,
+  Iceberg and Delta.
 license: CC-BY-4.0
 metadata:
   source: martinholovsky/SOTA-skills@d5425a76c6ea9c2416bd42d3f031b5407a1f781d
@@ -22,20 +14,12 @@ metadata:
 
 # SOTA Data Engineering
 
-## Purpose
-
-Expert rules for analytical data systems: pipelines, streaming, warehousing,
-lakehouse storage, data quality, and operations. OLTP schema/query/index craft
-lives with the database engine — reference it, do not duplicate it. Outbox and
-event-driven service patterns live in `sota-architecture`; backpressure mechanics
-in `sota-async-concurrency`. PII handling lives in `sota-privacy-compliance` and
-security controls in `sota-code-security`.
-
-Read repository instructions and preserve its established data stack unless a
-migration is requested. `sota-observability` owns generic telemetry; this skill
-owns data quality, lineage, freshness, and pipeline-specific operations.
-
-Two modes. Pick by intent, then load only the `rules/` files the task needs.
+Read repository instructions; preserve the data stack unless migration is requested.
+Load only relevant rules by intent. Use engine guidance for OLTP schemas, queries and
+indexes; `sota-architecture` for outbox/events, `sota-async-concurrency` for
+backpressure, `sota-privacy-compliance` for PII, `sota-code-security` for security and
+`sota-observability` for general telemetry. Keep quality, lineage, freshness and
+pipeline operations here.
 
 ## BUILD mode
 
@@ -64,7 +48,8 @@ storage layouts.
 
 ## AUDIT mode
 
-**Coverage:** every `rules/` file's Audit checklist applies in AUDIT mode. Mark one *not applicable* only with its reason in the report — never skip a file because the thing it checks for is absent, since that absence may be the finding.
+Apply every rules file’s audit checklist. Justify each N/A in the report; a missing
+control can itself be a finding.
 
 Use when reviewing an existing pipeline repo, dbt project, streaming topology,
 or warehouse.
@@ -104,43 +89,28 @@ Fix: <concrete change, smallest safe diff>
 
 | File | Read this when... |
 |---|---|
-| [`rules/01-architecture-and-modeling.md`](rules/01-architecture-and-modeling.md) | Choosing engines/architecture (warehouse vs lakehouse vs DuckDB), designing layers (staging/core/mart), dimensional modeling, SCDs, One Big Table, semantic layers, evaluating a data-mesh pitch. |
-| [`rules/02-pipelines-and-orchestration.md`](rules/02-pipelines-and-orchestration.md) | Writing or reviewing any batch pipeline: idempotency, incremental loads, watermarks, late data, backfills, Airflow/orchestrator DAG design, dbt project discipline, scheduling strategy. |
-| [`rules/03-streaming-and-cdc.md`](rules/03-streaming-and-cdc.md) | Anything Kafka/Flink/CDC: deciding streaming vs micro-batch, partition keys, consumer groups, offsets, exactly-once claims, schema registry, Debezium, tombstones, DLQs, windowing. |
-| [`rules/04-data-quality-and-contracts.md`](rules/04-data-quality-and-contracts.md) | Defining data contracts, adding expectation tests, tiering checks block vs warn, drift/anomaly detection, lineage, responding to a data incident, testing transforms in CI. |
-| [`rules/05-storage-and-performance.md`](rules/05-storage-and-performance.md) | Creating tables, Parquet tuning, partitioning vs clustering, small-files/compaction, Iceberg/Delta features and maintenance, compression, reducing scan cost / warehouse spend. |
-| [`rules/06-operations-and-governance.md`](rules/06-operations-and-governance.md) | Environments and deployment of pipeline changes, write-audit-publish, blue-green tables, access control, GDPR deletion in lakehouses, pipeline observability, runbooks. |
+| [rules/01](rules/01-architecture-and-modeling.md) | Choosing engines/architecture (warehouse vs lakehouse vs DuckDB), designing layers (staging/core/mart), dimensional modeling, SCDs, One Big Table, semantic layers, evaluating a data-mesh pitch. |
+| [rules/02](rules/02-pipelines-and-orchestration.md) | Writing or reviewing any batch pipeline: idempotency, incremental loads, watermarks, late data, backfills, Airflow/orchestrator DAG design, dbt project discipline, scheduling strategy. |
+| [rules/03](rules/03-streaming-and-cdc.md) | Anything Kafka/Flink/CDC: deciding streaming vs micro-batch, partition keys, consumer groups, offsets, exactly-once claims, schema registry, Debezium, tombstones, DLQs, windowing. |
+| [rules/04](rules/04-data-quality-and-contracts.md) | Defining data contracts, adding expectation tests, tiering checks block vs warn, drift/anomaly detection, lineage, responding to a data incident, testing transforms in CI. |
+| [rules/05](rules/05-storage-and-performance.md) | Creating tables, Parquet tuning, partitioning vs clustering, small-files/compaction, Iceberg/Delta features and maintenance, compression, reducing scan cost / warehouse spend. |
+| [rules/06](rules/06-operations-and-governance.md) | Environments and deployment of pipeline changes, write-audit-publish, blue-green tables, access control, GDPR deletion in lakehouses, pipeline observability, runbooks. |
 
 ## Top 10 non-negotiables
 
-1. **Every pipeline is idempotent.** Rerunning any task for any interval
-   produces the same result. Overwrite partitions or MERGE on keys; a blind
-   `INSERT INTO ... SELECT` in a scheduled job is a CRITICAL finding.
-2. **No silent failure.** Business-critical pipelines have failure AND
-   freshness alerts routed to an owner. A pipeline that fails quietly is
-   worse than one that doesn't exist — people keep trusting its output.
-3. **Right-size the engine.** Under ~100 GB working set, single-node
-   DuckDB/Polars beats a cluster on cost, speed, and ops. Spark/distributed
-   engines need a stated reason (data volume, existing platform, ML scale).
-4. **Incremental by watermark, never by `NOW()` arithmetic in the task.**
-   Process data by the orchestrator-supplied logical interval; reruns and
-   backfills must produce identical results regardless of wall-clock time.
-5. **Schema changes are backward-compatible or coordinated.** Add columns
-   freely; never rename, retype, or drop in place. Producers that break
-   consumers without a contract bump are HIGH findings.
-6. **Quality checks are tiered.** Block (fail the pipeline, stop downstream)
-   for uniqueness/null/contract violations on critical models; warn (alert,
-   continue) for distribution drift. Everything-blocks and nothing-blocks are
-   both failure modes.
-7. **Streaming requires a written justification.** Name the consumer that
-   needs sub-minute latency. Hourly micro-batch covers most "real-time"
-   requests at a tenth of the operational cost.
-8. **Exactly-once is end-to-end or it's a lie.** Kafka transactions cover
-   Kafka; your sink makes it true via idempotent writes (merge keys,
-   deterministic IDs). Audit the sink, not the producer config.
-9. **No `SELECT *` across layer boundaries.** Staging models enumerate,
-   rename, and type columns. Upstream schema drift must break loudly in your
-   staging layer, not silently in a dashboard.
-10. **Tables get maintenance from day one.** Compaction, snapshot/manifest
-    cleanup, and retention jobs are part of creating an Iceberg/Delta table.
-    A lakehouse without maintenance jobs is a slow-motion outage.
+1. Make every interval rerunnable by partition overwrite or keyed MERGE. Blind scheduled
+   INSERT INTO ... SELECT is CRITICAL.
+2. Route both failure and freshness alerts to an owner for critical pipelines.
+3. Prefer single-node DuckDB/Polars below ~100 GB working set; justify distribution by
+   volume, platform or ML scale.
+4. Use watermarks and logical orchestrator intervals, never NOW() arithmetic. Backfills
+   must reproduce results.
+5. Add columns or coordinate contract changes; never rename, retype or drop in place.
+   Breaking consumers without a contract bump is HIGH.
+6. Stop downstream on critical uniqueness, null or contract failures; alert and continue
+   on distribution drift.
+7. Prefer hourly micro-batches. Justify streaming in writing with a named sub-minute consumer.
+8. Verify exactly-once at the sink via idempotent writes (merge keys, deterministic
+   IDs). Kafka transactions cover Kafka only.
+9. Never SELECT * across layers. Enumerate, rename and type staging columns; fail loudly on drift.
+10. Create compaction, retention and snapshot/manifest cleanup jobs with Iceberg/Delta tables.

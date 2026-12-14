@@ -1,6 +1,12 @@
 ---
 name: binscout-re
-description: "Static reverse engineering of native binaries (ELF, PE, COFF objects, LE, Mach-O including fat/universal, Go, raw firmware blobs) with binscout, a headless agent-first analyzer exposed as an MCP server and a CLI. Use when asked to reverse engineer, analyze, triage, or understand a compiled binary, executable, library, malware sample, crackme, or firmware image; to find where a string, import, crypto constant, or byte pattern is used; to recover what a function does; to rename functions or annotate addresses; to diff two builds or analyze a patch; or to export a patch. Trigger keywords: reverse engineering, RE, binary analysis, disassemble, disassembly, decompile, pseudo-C, CFG, xrefs, cross-references, call graph, imports, exports, strings, stack strings, crypto constants, YARA, FLIRT, patch diff, binary diff, crackme, malware triage, firmware, Go binary, x86_64, aarch64, ARM, Thumb, RISC-V, MIPS, PowerPC, binscout. Not for source-level debugging or dynamic analysis (running the sample)."
+description: >-
+  Analyze compiled binaries, libraries, firmware, malware samples and crackmes
+  statically with binscout CLI/MCP (ELF, PE, COFF, LE, Mach-O/fat, Go, raw blobs,
+  x86_64, ARM, AArch64, MIPS, PowerPC, RISC-V). Use for reverse engineering,
+  disassembly, decompilation, CFGs, call graphs, xrefs, imports, exports,
+  string/crypto/byte patterns, YARA, FLIRT, renaming, annotations, build diffs and
+  patch export. Excludes source debugging and running samples.
 license: MIT
 ---
 
