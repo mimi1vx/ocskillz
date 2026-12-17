@@ -124,7 +124,7 @@ Three phases run:
 
 Phase 3 fails when the tarball cannot be packed, the plugin is `failed`, does not load within 30 s, or any expected skill, agent, or command is missing (including one left out of the tarball). It is skipped with a notice only when `opencode` or `python3` is not on `PATH` or dependencies are not installed (`npm install`).
 
-`npm test` runs the unit tests and `npm run typecheck` runs `tsc` over `plugin/` and `index.js`.
+`npm test` runs the unit tests and `npm run typecheck` runs `tsc` over `plugin/` and `index.js`. The [compatibility workflow](./.github/workflows/compatibility.yml) runs these checks and validates the packed plugin against OpenCode 2.5.0 and 2.6.0 on pull requests and pushes to `main`.
 
 ## Installation
 
@@ -139,7 +139,7 @@ Requires OpenCode 2.5 or later. Add ocskillz to the `plugins` array in your `ope
 
 `opencode plugin add ocskillz@latest` adds the same entry to your global config. `@latest` is checked at startup and every 24 hours; an exact version such as `ocskillz@0.1.0` stays pinned, and `ocskillz@git+https://github.com/mimi1vx/ocskillz` runs the unreleased `main` branch.
 
-Restart opencode. The plugin registers all skills, commands, and the three bundled agents from wherever opencode cached the package — leaving `~/.config/opencode/` free for your own configuration. Each agent gets its `description`, `system` prompt, `mode`, and `permissions`.
+OpenCode reloads configuration on save. Use `/reload` to force a refresh. The plugin registers skills, commands, and the three bundled agents from the package cache. Each agent gets its `description`, `system` prompt, `mode`, and `permissions`.
 
 `code-reviewer` and `planner` are selectable primary agents. `refactor` is subagent-only; ask a primary agent to launch it with the `subagent` tool.
 

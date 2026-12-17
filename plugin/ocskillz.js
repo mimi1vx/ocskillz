@@ -125,6 +125,10 @@ const loadHydratedAgents = () => {
     const doc = readDocument(file, ["description"])
     if (!doc) continue
     const { description, mode, permissions } = doc.frontmatter
+    if (Array.isArray(permissions) && Agent.Info.fields.permissions.makeOption(permissions)._tag === "None") {
+      console.warn(`ocskillz: skipped ${path.relative(ROOT, file)}: invalid permission rules`)
+      continue
+    }
     agents[name] = {
       description,
       mode,
@@ -165,7 +169,7 @@ const addAbsent = (taken, items, idOf, add) => {
 
 /** Replace $ARGUMENTS, or append the invocation text after a blank line when the template has no placeholder. */
 const expandTemplate = (template, argumentText) => {
-  if (template.includes("$ARGUMENTS")) return template.replaceAll("$ARGUMENTS", argumentText)
+  if (template.includes("$ARGUMENTS")) return template.replaceAll("$ARGUMENTS", () => argumentText)
   return argumentText ? `${template}\n\n${argumentText}` : template
 }
 

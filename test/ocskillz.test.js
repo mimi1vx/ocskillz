@@ -107,6 +107,14 @@ test("does not replace a pre-existing skill with the same ID", async () => {
   assert.equal(skillEditor.items.filter((s) => s.id === "git-commit").length, 1)
 })
 
+test("a namespaced MCP skill can share a bundled skill's display name", async () => {
+  const remote = { id: "team:git-commit", name: "git-commit", content: "remote" }
+  const { ctx, skillEditor } = makeContext({ existingSkills: [remote] })
+  await ocskillz.setup(ctx)
+  assert.equal(skillEditor.get(remote.id), remote)
+  assert.ok(skillEditor.get("git-commit")?.content)
+})
+
 test("passes autoinvoke frontmatter through", async (t) => {
   const make = (id, frontmatter) => {
     const dir = path.join(ROOT, "skills", id)
@@ -176,12 +184,13 @@ test("preserves a user-provided non-default mode override", async () => {
   assert.equal(agentEditor.get("planner").mode, "all")
 })
 
-test("converts agent permission maps into native ordered rules", async () => {
+test("preserves the order of native agent permission rules", async () => {
   const { ctx, agentEditor } = makeContext({
     declaredAgents: { refactor: Agent.Info.default("refactor") },
   })
   await ocskillz.setup(ctx)
   const rules = agentEditor.get("refactor").permissions
+  assert.deepEqual(rules, readFrontmatter(path.join(ROOT, "agents", "refactor.md")).permissions)
   assert.ok(rules.every((rule) => "action" in rule && "resource" in rule && "effect" in rule))
   assert.ok(!rules.some((rule) => rule.action === "bash" || rule.action === "write" || rule.action === "patch"))
 })
@@ -237,6 +246,15 @@ test("replaces $ARGUMENTS with the invocation text", async () => {
   await cleanInit.execute({ sessionID: "s1", prompt: { text: "focus on security" }, delivery: "steer" })
   assert.ok(calls.prompt[0].text.includes("focus on security"))
   assert.ok(!calls.prompt[0].text.includes("$ARGUMENTS"))
+})
+
+test("inserts dollar sequences literally into command templates", async () => {
+  const { ctx, commandEditor, calls } = makeContext()
+  await ocskillz.setup(ctx)
+  const command = commandEditor.items.find((c) => c.name === "ste")
+  const text = "$$ $& $` $' $ARGUMENTS"
+  await command.execute({ sessionID: "s1", prompt: { text }, delivery: "queue" })
+  assert.ok(calls.prompt[0].text.includes(`Target: ${text}`))
 })
 
 test("appends non-empty arguments after a blank line when there is no placeholder", async () => {
@@ -362,6 +380,20 @@ test("skips an agent without a description", async (t) => {
   await ocskillz.setup(ctx)
   assert.ok(!agentEditor.items.has("__no_description_test__"))
   assert.ok(warn.mock.calls.some((call) => call.arguments[0].endsWith("agents/__no_description_test__.md: missing description")))
+})
+
+test("skips only the affected agent when a permission rule is malformed", async (t) => {
+  const id = "__bad_rule_test__"
+  const warn = t.mock.method(console, "warn", () => {})
+  for (const rule of ["null", "{action: edit, resource: '*', effect: typo}"]) {
+    writeFixture(t, path.join(ROOT, "agents", `${id}.md`),
+      `---\ndescription: test\nmode: primary\npermissions:\n  - ${rule}\n---\nPrompt.`)
+    const { ctx, agentEditor } = makeContext()
+    await ocskillz.setup(ctx)
+    assert.equal(agentEditor.get(id), undefined)
+    assert.ok(agentEditor.get("planner"))
+  }
+  assert.equal(warn.mock.calls.filter((call) => call.arguments[0].includes(id)).length, 2)
 })
 
 test("keeps the host default permissions when an agent declares none", async (t) => {

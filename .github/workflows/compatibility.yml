@@ -1,0 +1,50 @@
+name: OpenCode compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 2.5.0
+            sha256: 2f98ccdfaeb230b02cefc2088cf550bd35bc4e25118d1e4def4da953acd3e128
+          - version: 2.6.0
+            sha256: 140fc95561a32f527cd2508b5e4929df080c218d49865e8b87e11676e0d54541
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run typecheck
+      - name: Verify packed plugin on OpenCode ${{ matrix.version }}
+        env:
+          VERSION: ${{ matrix.version }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          bin=$(mktemp -d)
+          curl -fsSL --max-time 120 --retry 2 -o "$bin/host.tar.gz" \
+            "https://github.com/anomalyco/opencode/releases/download/v$VERSION/opencode-linux-x64.tar.gz"
+          printf '%s  %s\n' "$SHA256" "$bin/host.tar.gz" | sha256sum -c -
+          tar -xzf "$bin/host.tar.gz" -C "$bin"
+          export PATH="$bin:$PATH"
+          test "$(command -v opencode)" = "$bin/opencode"
+          python3 --version
+          test -d node_modules/yaml
+          ./scripts/validate-skills.sh

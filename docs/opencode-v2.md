@@ -1,6 +1,6 @@
 # OpenCode V2 compatibility
 
-ocskillz requires OpenCode 2.5 or later and supports V2 only. Its package entrypoint uses `@opencode/plugin`; a V1 plugin entrypoint or the singular V1 `plugin` configuration field cannot load it.
+ocskillz supports OpenCode V2 from 2.5 onward. It uses the [server plugin API](https://opencode.ai/docs/build/plugins/server) from `@opencode/plugin` 2.6. The package needs no separate desktop or terminal plugin.
 
 ## Installation
 
@@ -32,11 +32,17 @@ An explicit value equal to the default is indistinguishable from an omitted valu
 ## Skill behavior
 
 - Skills load from `skills/*/SKILL.md`. `metadata.opencode/autoinvoke: false` or `disable-model-invocation: true` in a bundled `SKILL.md` hides it from the model's skill list, as for skills OpenCode loads itself. An explicit `metadata.opencode/autoinvoke` boolean wins over `disable-model-invocation`.
+- OpenCode 2.6 enables MCP server skills by default. The plugin compares full skill IDs, so `team:git-commit` and `git-commit` can coexist. An existing `git-commit` takes precedence over the bundled copy.
+
+## Command arguments
+
+Commands insert the invocation text literally at each `$ARGUMENTS` placeholder, including dollar sequences such as `$$` and `$&`. If the template has no placeholder, the command appends nonempty arguments after a blank line. Attachments and the requested delivery mode pass through to the session.
 
 ## Agent behavior
 
 - `code-reviewer` and `planner` are selectable primary agents.
 - `refactor` is subagent-only. Ask a primary agent to launch `refactor` through the `subagent` tool.
+- If a bundled agent's permission list contains an invalid rule, the plugin logs the file path and skips that agent. Other agents, skills, and commands still load.
 - Plugin-registered commands cannot declare V2's file-based `subagent` behavior. They execute a callback and may switch only to a primary-capable agent, so no bundled command targets `refactor`.
 - The planner treats project files as read-only. It reads and writes plan Markdown only under `~/.opencode/plan/`, and changes beads state (`.beads/`) only through `br`, which it may run without prompting. It uses `br` only when the project already has `.beads/`; `br init` is denied.
 
