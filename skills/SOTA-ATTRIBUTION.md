@@ -1,6 +1,6 @@
 # SOTA Skills Attribution
 
-The externally sourced `sota-*` skills in this directory are adapted from
+The skills listed below are adapted from
 **SOTA Engineering Skills** by Martin Holovsky:
 
 - Source: https://github.com/martinholovsky/SOTA-skills

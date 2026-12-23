@@ -26,6 +26,7 @@ Requires OpenCode 2.5 or later. V1 is no longer supported — see [Installation]
 | [pr-review](./skills/pr-review/SKILL.md) | Opening or reviewing a PR | Pre-PR checklist + structured review framework. Pairs with `code-reviewer` agent. |
 | [change-walkthrough](./skills/change-walkthrough/SKILL.md) | "walk me through", "explain this PR" | Paced, conversational diff explanation grouped by behavioral effect, one topic at a time. |
 | [spec-to-plan](./skills/spec-to-plan/SKILL.md) | "create a spec", "plan this feature" | 5-phase workflow: spec → clarify → markdown spec → todo → plan. |
+| [sota-blood](./skills/sota-blood/SKILL.md) | Blood applications, `.blood` files, or compiler diagnostics | Syntax, ownership, effects, store sync, test selection, and final checks for Blood applications. |
 | [sota-python](./skills/sota-python/SKILL.md) | Python code, tooling, frameworks, or audits | Production Python guidance with strong new-project defaults for uv, Ruff, and ty. |
 | [sota-haskell](./skills/sota-haskell/SKILL.md) | Haskell code, Cabal, GHC, concurrency, FFI, or audits | Type-driven Haskell engineering with GHCup, Cabal, Fourmolu, HLint, profiling, testing, and packaging. |
 | [sota-perl](./skills/sota-perl/SKILL.md) | Perl code, CPAN tooling, frameworks, or audits | Perl semantics, dependencies, APIs, async/processes, security, performance, testing, and releases. |
@@ -111,9 +112,9 @@ ok   [changelog-generator]
 ok   [agent: planner]
 ok   [command: test]
 
-registration: 36 skills, 3 agents, 10 commands
+registration: 37 skills, 3 agents, 10 commands
 
-Checked: 49  Errors: 0
+Checked: 50  Errors: 0
 ```
 
 Three phases run:
@@ -150,9 +151,13 @@ See [OpenCode V2 compatibility](./docs/opencode-v2.md) for plugin limitations, m
 ## License
 
 Original local skills, including `sota-haskell` and `sota-perl`, are MIT-licensed where declared
-in their frontmatter ([LICENSE](./LICENSE)). The externally adapted `sota-*` skills are CC BY 4.0 ([LICENSE-CC-BY-4.0](./LICENSE-CC-BY-4.0)). See
-[SOTA-ATTRIBUTION.md](./skills/SOTA-ATTRIBUTION.md) for source, modification,
-pinning, and refresh details.
+in their frontmatter ([LICENSE](./LICENSE)). The skills listed in
+[SOTA-ATTRIBUTION.md](./skills/SOTA-ATTRIBUTION.md) adapt Martin Holovsky's
+SOTA Engineering Skills under [CC BY 4.0](./LICENSE-CC-BY-4.0).
+
+`sota-blood` adapts Anomaly's Blood skill under MIT. See
+[BLOOD-ATTRIBUTION.md](./skills/BLOOD-ATTRIBUTION.md) for the pinned source,
+changes, and license notice.
 
 `debug-loop`, `pr-review`, `spec-to-plan`, `writing-for-agents`, `codebase-design`, and
 the `handoff`, `retro`, and `wait-what` commands adapt text from
