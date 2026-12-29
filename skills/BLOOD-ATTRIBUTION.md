@@ -1,15 +1,16 @@
 # Blood skill attribution
 
 [`sota-blood`](./sota-blood/SKILL.md) adapts Anomaly's
-[Blood skill](https://github.com/anomalyco/blood/blob/68d963823da4b480ad779a595f2712710f83326c/skills/blood/SKILL.md)
-at `anomalyco/blood@68d963823da4b480ad779a595f2712710f83326c`.
+[Blood skill](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/skills/blood/SKILL.md)
+at `anomalyco/blood@5e39bf1df33b6f948a10ad29dc8060682bf0233d`, the source for
+[Blood v0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26).
 
 The OpenCode adaptation focuses on application development and review. It
 condenses the language and verification guidance, directs compiler contributors
 upstream, and replaces installer instructions and generated reference tables
 with lookups in the project's compiler.
 
-## [Upstream license](https://github.com/anomalyco/blood/blob/68d963823da4b480ad779a595f2712710f83326c/LICENSE)
+## [Upstream license](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/LICENSE)
 
 ```text
 MIT License
