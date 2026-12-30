@@ -75,6 +75,7 @@ opencode also ships built-in `build` and `plan` agents — referenced by some co
 | [clean-init](./commands/clean-init.md) | `build` (built-in) | Analyze codebase and write/update `AGENTS.md`. |
 | [bug-hunter](./commands/bug-hunter.md) | `build` (built-in) | Randomly explore code to find and fix bugs. |
 | [code-reorganizer](./commands/code-reorganizer.md) | `planner` | Propose a reorganization plan for scattered code files. |
+| [review-prs](./commands/review-prs.md) | `build` (built-in) | Review open upstream PRs (skipping your own, drafts, and ones your review still covers), post change requests with prioritized blockers or approvals, and rebase-merge the PRs approved in the run. |
 | [walkthrough](./commands/walkthrough.md) | `plan` (built-in) | Walk through a PR/diff one behavioral topic at a time using `change-walkthrough`. |
 | [axiomatic-design](./commands/axiomatic-design.md) | `plan` (built-in) | Prime on the project with `deep-project-primer`, extract functional requirements, run an MIT axiomatic design analysis, and report whether the design matrix is lower-triangular. |
 | [ste](./commands/ste.md) | current agent | Write or rewrite text in ASD-STE100 style using `ste-english`. |
@@ -112,9 +113,9 @@ ok   [changelog-generator]
 ok   [agent: planner]
 ok   [command: test]
 
-registration: 37 skills, 3 agents, 10 commands
+registration: 37 skills, 3 agents, 11 commands
 
-Checked: 50  Errors: 0
+Checked: 51  Errors: 0
 ```
 
 Three phases run:
