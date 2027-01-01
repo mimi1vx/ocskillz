@@ -72,7 +72,6 @@ opencode also ships built-in `build` and `plan` agents — referenced by some co
 | Command | Agent | Purpose |
 |---------|-------|---------|
 | [test](./commands/test.md) | `build` (built-in) | Run pytest with coverage; prefers `uv run pytest`, falls back to `python3 -m pytest`. |
-| [clean-init](./commands/clean-init.md) | `build` (built-in) | Analyze codebase and write/update `AGENTS.md`. |
 | [bug-hunter](./commands/bug-hunter.md) | `build` (built-in) | Randomly explore code to find and fix bugs. |
 | [code-reorganizer](./commands/code-reorganizer.md) | `planner` | Propose a reorganization plan for scattered code files. |
 | [review-prs](./commands/review-prs.md) | `build` (built-in) | Review open upstream PRs (skipping your own, drafts, and ones your review still covers), post change requests with prioritized blockers or approvals, and rebase-merge the PRs approved in the run. |
@@ -113,7 +112,7 @@ ok   [changelog-generator]
 ok   [agent: planner]
 ok   [command: test]
 
-registration: 37 skills, 3 agents, 11 commands
+registration: 37 skills, 3 agents, 10 commands
 
 Checked: 51  Errors: 0
 ```

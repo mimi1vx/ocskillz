@@ -213,11 +213,11 @@ test("skips a command name that already exists", async () => {
   assert.ok(commandEditor.items.some((c) => c.name === "bug-hunter"))
 })
 
-test("registers all eleven bundled commands when nothing collides", async () => {
+test("registers all ten bundled commands when nothing collides", async () => {
   const { ctx, commandEditor } = makeContext()
   await ocskillz.setup(ctx)
   const names = commandEditor.items.map((c) => c.name).sort()
-  assert.deepEqual(names, ["axiomatic-design", "bug-hunter", "clean-init", "code-reorganizer", "handoff", "retro", "review-prs", "ste", "test", "wait-what", "walkthrough"])
+  assert.deepEqual(names, ["axiomatic-design", "bug-hunter", "code-reorganizer", "handoff", "retro", "review-prs", "ste", "test", "wait-what", "walkthrough"])
 })
 
 test("no bundled command targets a subagent-only agent", () => {
@@ -235,17 +235,6 @@ test("no bundled command targets a subagent-only agent", () => {
     const agent = readFrontmatter(path.join(ROOT, "commands", file)).agent
     assert.notEqual(modes[agent], "subagent", `${file} targets subagent-only agent '${agent}'`)
   }
-})
-
-test("replaces $ARGUMENTS with the invocation text", async () => {
-  const { ctx, commandEditor, calls } = makeContext({
-    builtinAgents: { build: { ...Agent.Info.default("build"), mode: "primary" } },
-  })
-  await ocskillz.setup(ctx)
-  const cleanInit = commandEditor.items.find((c) => c.name === "clean-init")
-  await cleanInit.execute({ sessionID: "s1", prompt: { text: "focus on security" }, delivery: "steer" })
-  assert.ok(calls.prompt[0].text.includes("focus on security"))
-  assert.ok(!calls.prompt[0].text.includes("$ARGUMENTS"))
 })
 
 test("inserts dollar sequences literally into command templates", async () => {
